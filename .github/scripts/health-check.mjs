@@ -31,9 +31,21 @@ for (const path of ["/", "/thanks", "/signin", "/dashboard", "/premium", "/priva
 
 try {
   const html = await (await get(SITE + "/")).res.text();
-  check("home shows $50 and $97", html.includes("$50") && html.includes("$97"));
+  check("home shows $4.99 and $9.99", html.includes("$4.99") && html.includes("$9.99"));
 } catch (e) {
   check("home content", false, e.message);
+}
+
+// License endpoint: a made-up key must get 403 (503 means LICENSE_SECRET is missing).
+try {
+  const { res } = await get(`${SITE}/api/public/license`, {
+    method: "POST",
+    body: JSON.stringify({ email: "health-check@example.com", key: "not-a-real-key" }),
+    headers: { "content-type": "application/json" },
+  });
+  check("license rejects bad key", res.status === 403, `${res.status}`);
+} catch (e) {
+  check("license", false, e.message);
 }
 
 // Webhooks should be up and reject unsigned requests (a 404 or 5xx means broken).
