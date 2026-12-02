@@ -77,7 +77,7 @@ export function StageForm({ onBack, onSubmit, userEmail }: Props) {
           <div>
             <label className="block text-base font-semibold">Step 1 — Get your free AI key</label>
             <a
-              href="https://aistudio.google.com"
+              href="https://aistudio.google.com/apikey"
               target="_blank"
               rel="noopener noreferrer"
               className="mt-4 inline-flex items-center gap-2 px-5 py-3 rounded-lg border-2 border-primary text-primary font-semibold hover:bg-primary/10 transition-colors"
@@ -85,7 +85,7 @@ export function StageForm({ onBack, onSubmit, userEmail }: Props) {
               Get my free Gemini key →
             </a>
             <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
-              Sign in with Google → Click Get API Key → Click Create API key → Copy the key → Come back and paste it below
+              Sign in with Google → Click Create API key → Copy the key → Come back and paste it below
             </p>
             <input
               type="text"
