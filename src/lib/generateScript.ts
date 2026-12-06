@@ -104,11 +104,56 @@ ${senders}
   lookbackDays: 3
 };
 
+// ---------- STORAGE ----------
+// Apps Script caps each saved value at 9 KB, so longer lists are split across several values.
+const STORE_CHUNK = 2500;
+function loadBig_(name, fallback) {
+  const props = PropertiesService.getScriptProperties();
+  const n = Number(props.getProperty(name + "__n") || 0);
+  let raw = "";
+  if (n) { for (let i = 0; i < n; i++) raw += props.getProperty(name + "__" + i) || ""; }
+  else raw = props.getProperty(name) || "";
+  if (!raw) return fallback;
+  try { return JSON.parse(raw); } catch (e) { return fallback; }
+}
+function saveBig_(name, value) {
+  const props = PropertiesService.getScriptProperties();
+  const raw = JSON.stringify(value);
+  const oldN = Number(props.getProperty(name + "__n") || 0);
+  const out = {};
+  let n = 0, i = 0;
+  while (i < raw.length) {
+    let end = Math.min(i + STORE_CHUNK, raw.length);
+    // Never split an emoji (a two-part character) across two values
+    const c = raw.charCodeAt(end - 1);
+    if (end < raw.length && c >= 0xD800 && c <= 0xDBFF) end--;
+    out[name + "__" + (n++)] = raw.substring(i, end);
+    i = end;
+  }
+  out[name + "__n"] = String(n);
+  props.setProperties(out);
+  for (let k = n; k < oldN; k++) props.deleteProperty(name + "__" + k);
+  if (props.getProperty(name) !== null) props.deleteProperty(name);
+}
+function deleteBig_(name) {
+  const props = PropertiesService.getScriptProperties();
+  const n = Number(props.getProperty(name + "__n") || 0);
+  for (let k = 0; k < n; k++) props.deleteProperty(name + "__" + k);
+  props.deleteProperty(name + "__n");
+  props.deleteProperty(name);
+}
+
 // ---------- LEARNED RULES (reusable answers) ----------
 // A rule is: { rule_id, pattern_type: "sender"|"domain"|"request_type", pattern_value, action, created_at }
+const MAX_RULES = 500;
 const Rules = {
-  load() { const raw = PropertiesService.getScriptProperties().getProperty("agentRules"); try { return raw ? JSON.parse(raw) : []; } catch (e) { return []; } },
-  save(rules) { PropertiesService.getScriptProperties().setProperty("agentRules", JSON.stringify(rules)); },
+  _cache: null,
+  load() { if (!this._cache) { const r = loadBig_("agentRules", []); this._cache = Array.isArray(r) ? r : []; } return this._cache; },
+  save(rules) {
+    // Keep the newest rules if the list ever gets very long
+    if (rules.length > MAX_RULES) rules = rules.slice(rules.length - MAX_RULES);
+    this._cache = rules; saveBig_("agentRules", rules);
+  },
   add(pattern_type, pattern_value, action) {
     if (!pattern_value) return null;
     const rules = this.load();
@@ -132,7 +177,7 @@ const Rules = {
     return null;
   },
   remove(rule_id) { const rules = this.load(); const next = rules.filter(r => r.rule_id !== rule_id); this.save(next); return next.length !== rules.length; },
-  reset() { PropertiesService.getScriptProperties().deleteProperty("agentRules"); },
+  reset() { this._cache = null; deleteBig_("agentRules"); },
   summarize() {
     const rules = this.load();
     if (!rules.length) return "No learned rules yet.";
@@ -162,23 +207,34 @@ function applyRuleAction(action, thread, msg, senderEmail, actioned, ruleId) {
     case "STAR": msg.star(); actioned.push(\`⭐ Starred by learned rule \${ruleId}: \${senderEmail}\`); return true;
     case "TRASH": thread.moveToTrash(); actioned.push(\`🗑️ Trashed by learned rule \${ruleId}: \${senderEmail}\`); return true;
     case "UNSUB": {
-      const u = getUnsubscribeUrl(msg);
-      if (u && attemptUnsubscribe(u)) { thread.moveToTrash(); actioned.push(\`📧 Unsubscribed by learned rule \${ruleId}: \${senderEmail}\`); return true; }
-      return false;
+      const r = unsubscribe_(msg);
+      if (!r) return false;
+      thread.moveToTrash(); actioned.push(unsubLine_(r, senderEmail) + " (learned rule " + ruleId + ")"); return true;
     }
-    case "IGNORE": actioned.push(\`✋ Left alone by learned rule \${ruleId}: \${senderEmail}\`); return true;
+    // Left alone quietly; the run remembers the thread so it isn't re-checked every hour
+    case "IGNORE": return true;
     default: return false;
   }
 }
 
+// Remembered senders. Capped so it never outgrows Apps Script's storage; the oldest are dropped first.
+const MAX_MEMORY = 800;
 const Memory = {
-  load() { const raw = PropertiesService.getScriptProperties().getProperty("agentMemory"); return raw ? JSON.parse(raw) : {}; },
-  save(memory) { PropertiesService.getScriptProperties().setProperty("agentMemory", JSON.stringify(memory)); },
-  remember(email, action, reason) { const m = this.load(); m[email.toLowerCase()] = { action, reason, learnedOn: new Date().toLocaleDateString() }; this.save(m); },
+  _cache: null,
+  load() { if (!this._cache) { const m = loadBig_("agentMemory", {}); this._cache = (m && typeof m === "object" && !Array.isArray(m)) ? m : {}; } return this._cache; },
+  save(memory) {
+    const keys = Object.keys(memory);
+    if (keys.length > MAX_MEMORY) {
+      keys.sort((a, b) => (memory[a].t || 0) - (memory[b].t || 0));
+      keys.slice(0, keys.length - MAX_MEMORY).forEach(k => delete memory[k]);
+    }
+    this._cache = memory; saveBig_("agentMemory", memory);
+  },
+  remember(email, action, reason) { const m = this.load(); m[email.toLowerCase()] = { action: action, reason: String(reason || "").substring(0, 150), learnedOn: new Date().toLocaleDateString(), t: Date.now() }; this.save(m); },
   recall(email) { return this.load()[email.toLowerCase()] || null; },
   summarize() { const m = this.load(); const e = Object.entries(m); if (!e.length) return "No senders learned yet."; return e.map(([em, d]) => \`\${em}: \${d.action} — "\${d.reason}"\`).join("\\n"); },
   forget(email) { const m = this.load(); delete m[email.toLowerCase()]; this.save(m); },
-  reset() { PropertiesService.getScriptProperties().deleteProperty("agentMemory"); }
+  reset() { this._cache = null; deleteBig_("agentMemory"); }
 };
 
 function askGemini(senderEmail, senderName, subject, snippet) {
@@ -209,75 +265,177 @@ Reply ONLY:
 DECISION: [STAR|TRASH|UNSUB|FLAG]
 REASON: [one sentence]\`;
   const url = \`https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=\${SETTINGS.geminiApiKey}\`;
+  // A Gemini error is never turned into a "please check this email" flag. The email is
+  // left alone and tried again on the next run. Busy errors (429/5xx) get two quick retries.
+  const waits = [2000, 6000];
+  let code = 0;
+  for (let attempt = 0; attempt <= waits.length; attempt++) {
+    try {
+      const res = UrlFetchApp.fetch(url, { method: "post", contentType: "application/json", payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 1024 } }), muteHttpExceptions: true });
+      code = res.getResponseCode();
+      if (code === 200) {
+        let parts = [];
+        try { parts = JSON.parse(res.getContentText())?.candidates?.[0]?.content?.parts || []; } catch (e) {}
+        const text = parts.map(p => p.text || "").join("").trim();
+        if (text) {
+          const action = (text.match(/DECISION:\\s*(STAR|TRASH|UNSUB|FLAG)/i) || [])[1]?.toUpperCase() || "FLAG";
+          const reason = (text.match(/REASON:\\s*(.+)/i) || [])[1]?.trim() || "No reason";
+          return { action, reason };
+        }
+      } else if (code !== 429 && code < 500) {
+        // 400/401/403: usually a wrong or disabled API key. Retrying won't help.
+        return { error: true, code: code, keyProblem: true };
+      }
+    } catch (e) { code = 0; }
+    if (attempt < waits.length) Utilities.sleep(waits[attempt]);
+  }
+  return { error: true, code: code };
+}
+
+// At most one email a day when the Gemini key itself is rejected
+function warnGeminiKeyProblem(code) {
+  const props = PropertiesService.getScriptProperties();
+  const today = new Date().toDateString();
+  if (props.getProperty("geminiKeyWarnedOn") === today) return;
+  props.setProperty("geminiKeyWarnedOn", today);
   try {
-    const res = UrlFetchApp.fetch(url, { method: "post", contentType: "application/json", payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 1024 } }), muteHttpExceptions: true });
-    const parts = JSON.parse(res.getContentText())?.candidates?.[0]?.content?.parts || [];
-    const text = parts.map(p => p.text || "").join("").trim();
-    if (!text) return { action: "FLAG", reason: "No response from Gemini (HTTP " + res.getResponseCode() + ")", error: true };
-    const action = (text.match(/DECISION:\\s*(STAR|TRASH|UNSUB|FLAG)/i) || [])[1]?.toUpperCase() || "FLAG";
-    const reason = (text.match(/REASON:\\s*(.+)/i) || [])[1]?.trim() || "No reason";
-    return { action, reason };
-  } catch (e) { return { action: "FLAG", reason: "API error: " + e.message, error: true }; }
+    GmailApp.sendEmail(SETTINGS.notificationEmail, "Gmail Agent: your Gemini API key isn't working",
+      "Gemini turned down your API key (HTTP " + code + "), so I couldn't sort new emails this run. Nothing was changed in your inbox.\\n\\nTo fix it, make a new key at https://aistudio.google.com/apikey, paste it into geminiApiKey at the top of your script, and save.\\n\\n— Your Gmail AI Agent");
+  } catch (e) {}
 }
 
 function setupTrigger() {
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger("runAgent").timeBased().everyHours(1).create();
-  sendNotification("✅ Gmail Agent active!", "Your Gmail AI Agent is running.");
+  // Sent right away whatever your notification setting, so you know setup worked
+  try { GmailApp.sendEmail(SETTINGS.notificationEmail, "Gmail Agent is active", "Your Gmail AI Agent is running. It checks your inbox once an hour.\\n\\n— Your Gmail AI Agent"); } catch (e) {}
   Logger.log("Agent activated.");
+}
+
+function myEmail_() { try { return (Session.getEffectiveUser().getEmail() || "").toLowerCase(); } catch (e) { return ""; } }
+
+// The agent's own alert emails (and your replies to them) are never sorted like normal mail
+function isAgentMail_(senderEmail, subject) {
+  const e = (senderEmail || "").toLowerCase();
+  if (e && (e === myEmail_() || e === String(SETTINGS.notificationEmail || "").toLowerCase())) return true;
+  return /need your attention \\[B[0-9A-Z]+\\]/.test(subject || "");
 }
 
 function runAgent() {
   if (typeof licenseStatus_ === "function" && !licenseStatus_().active) { Logger.log("InboxAI subscription inactive: agent paused."); return; }
   PropertiesService.getScriptProperties().setProperty("lastRunAt", new Date().toISOString());
   checkForReplies();
-  const flagged = [], actioned = [];
+  const flagged = [], actioned = [], handled = [];
   processTrustedSenders(actioned);
   if (SETTINGS.deleteSpam) clearSpam(actioned);
-  const threads = GmailApp.search(\`is:unread newer_than:\${SETTINGS.lookbackDays}d\`, 0, SETTINGS.batchSize);
+  // Starred mail is skipped in the search, and emails already sent to you are skipped below,
+  // so they can't take up the slots that new mail needs
+  const threads = GmailApp.search(\`is:unread -is:starred newer_than:\${SETTINGS.lookbackDays}d\`, 0, 100);
+  const alreadySeen = loadFlaggedThreads();
+  let asked = 0, geminiDown = false;
   for (const thread of threads) {
+    if (asked >= SETTINGS.batchSize) break;
+    // Already sent to you in a flag email (or left alone by your rule): don't ask again every hour
+    if (alreadySeen[thread.getId()]) continue;
     const msgs = thread.getMessages();
     if (!msgs.length) continue;
-    // Already sent to you in a flag email — don't ask about it again every hour
-    if (wasFlagged(thread.getId())) continue;
     const msg = msgs[msgs.length - 1];
     const senderFull = msg.getFrom();
     const senderEmail = extractEmail(senderFull);
     const subject = msg.getSubject() || "(no subject)";
-    const snippet = msg.getPlainBody().substring(0, 300);
+    if (isAgentMail_(senderEmail, subject)) continue;
     if (isTrustedSender(senderEmail)) continue;
+    const snippet = msg.getPlainBody().substring(0, 300);
+    const requestType = classifyRequestType(subject, snippet);
+    // 1) Your learned rules come first (sender → domain → request type). Your own answer beats any guess.
+    const rule = Rules.match(senderEmail, requestType);
+    if (rule && applyRuleAction(rule.action, thread, msg, senderEmail, actioned, rule.rule_id)) {
+      if (rule.action === "IGNORE") handled.push({ threadId: thread.getId() });
+      continue;
+    }
+    // 2) Real people are starred
     if (isRealPerson(senderEmail, subject, snippet)) {
       msg.star();
       actioned.push("⭐ Auto-starred real person: " + senderEmail);
       continue;
     }
-    const requestType = classifyRequestType(subject, snippet);
-    // 1) Learned rules first (sender → domain → request type). If one matches, never ask again.
-    const rule = Rules.match(senderEmail, requestType);
-    if (rule && applyRuleAction(rule.action, thread, msg, senderEmail, actioned, rule.rule_id)) continue;
-
+    // 3) Then what I remember about this sender, then Gemini
     let decision = Memory.recall(senderEmail);
-    // Don't let a failed API call become a permanent memory for this sender
+    // Don't let a failed API call from an older version become a permanent memory for this sender
     if (decision && /^(No response from Gemini|API error)/.test(decision.reason || "")) decision = null;
-    if (!decision) { decision = askGemini(senderEmail, extractName(senderFull), subject, snippet); if (!decision.error) Memory.remember(senderEmail, decision.action, decision.reason); }
+    if (!decision) {
+      // Gemini is busy or the key is wrong: leave the rest for the next run instead of flagging them
+      if (geminiDown) continue;
+      asked++;
+      decision = askGemini(senderEmail, extractName(senderFull), subject, snippet);
+      if (decision.error) {
+        if (decision.keyProblem) warnGeminiKeyProblem(decision.code);
+        geminiDown = true;
+        Logger.log("Gemini unavailable (HTTP " + decision.code + "), will try again next run.");
+        continue;
+      }
+      Memory.remember(senderEmail, decision.action, decision.reason);
+    }
     switch (decision.action) {
       case "STAR": msg.star(); actioned.push(\`⭐ Starred: "\${subject}"\`); break;
       case "TRASH": thread.moveToTrash(); actioned.push(\`🗑️ Trashed: "\${subject}"\`); break;
-      case "UNSUB":
-        const url = getUnsubscribeUrl(msg);
-        if (url && attemptUnsubscribe(url)) { thread.moveToTrash(); actioned.push(\`📧 Unsubscribed: \${senderEmail}\`); }
+      case "UNSUB": {
+        const r = unsubscribe_(msg);
+        if (r) { thread.moveToTrash(); actioned.push(unsubLine_(r, senderEmail)); }
         else flagged.push({ from: senderFull, subject: subject, reason: "Unsubscribe failed — manual action needed", threadId: thread.getId(), senderEmail: senderEmail, requestType: requestType });
         break;
+      }
       default: flagged.push({ from: senderFull, subject: subject, reason: decision.reason, threadId: thread.getId(), senderEmail: senderEmail, requestType: requestType });
     }
   }
-  if (flagged.length) sendFlagNotification(flagged, actioned);
+  if (handled.length) markThreadsFlagged(handled);
+  report_(flagged, actioned);
 }
 
 function processTrustedSenders(actioned) {
-  GmailApp.search(\`is:unread newer_than:\${SETTINGS.lookbackDays}d\`, 0, SETTINGS.batchSize).forEach(thread => {
+  GmailApp.search(\`is:unread -is:starred newer_than:\${SETTINGS.lookbackDays}d\`, 0, 100).forEach(thread => {
     thread.getMessages().forEach(msg => { if (msg.isUnread() && isTrustedSender(extractEmail(msg.getFrom()))) { msg.star(); actioned.push(\`⭐ Starred (trusted): "\${msg.getSubject()}"\`); } });
   });
+}
+
+// ---------- NOTIFICATIONS ----------
+// action-only: an email only when something needs your answer.
+// every-run:   an email after any run that did something (what it did + anything to answer).
+// daily:       everything is saved up and sent as one email at the first run after 8 AM.
+function report_(flagged, actioned) {
+  const freq = SETTINGS.notificationFrequency || "action-only";
+  if (freq === "daily") {
+    const d = loadBig_("dailyDigest", { flagged: [], actioned: [] });
+    const room = Math.max(0, 100 - d.flagged.length);
+    const add = flagged.slice(0, room);
+    d.flagged = d.flagged.concat(add);
+    d.actioned = d.actioned.concat(actioned).slice(-300);
+    saveBig_("dailyDigest", d);
+    // Saved for the summary, so don't ask about them again before it goes out
+    if (add.length) markThreadsFlagged(add);
+    sendDailyDigestIfDue_();
+    return;
+  }
+  if (flagged.length) { sendFlagNotification(flagged, freq === "every-run" ? actioned : [], ""); return; }
+  if (freq === "every-run" && actioned.length) sendActionSummary_("Gmail Agent: what I did this hour", actioned);
+}
+
+function sendDailyDigestIfDue_() {
+  const props = PropertiesService.getScriptProperties();
+  const now = new Date();
+  const today = Utilities.formatDate(now, Session.getScriptTimeZone(), "yyyy-MM-dd");
+  const hour = Number(Utilities.formatDate(now, Session.getScriptTimeZone(), "H"));
+  if (hour < 8 || props.getProperty("dailyDigestSentOn") === today) return;
+  const d = loadBig_("dailyDigest", { flagged: [], actioned: [] });
+  if (!d.flagged.length && !d.actioned.length) { props.setProperty("dailyDigestSentOn", today); return; }
+  const ok = d.flagged.length
+    ? sendFlagNotification(d.flagged, d.actioned, "Daily summary: ")
+    : sendActionSummary_("Gmail Agent: your daily summary", d.actioned);
+  if (ok) { props.setProperty("dailyDigestSentOn", today); deleteBig_("dailyDigest"); }
+}
+
+function sendActionSummary_(subject, actioned) {
+  try { GmailApp.sendEmail(SETTINGS.notificationEmail, subject, "Here's what I did:\\n\\n" + actioned.join("\\n") + "\\n\\nNothing needs your answer right now.\\n\\n— Your Gmail AI Agent"); return true; } catch (e) { return false; }
 }
 
 function isTrustedSender(email) {
@@ -306,27 +464,60 @@ function isRealPerson(senderEmail, subject, snippet) {
 
 function clearSpam(actioned) { const s = GmailApp.search("in:spam", 0, SETTINGS.batchSize); if (s.length) { GmailApp.moveThreadsToTrash(s); actioned.push(\`🗑️ Trashed \${s.length} spam threads\`); } }
 
-function sendFlagNotification(flagged, actioned) {
+function sendFlagNotification(flagged, actioned, subjectPrefix) {
   // Each flag email gets its own batch id so "TRASH 1" always refers to the list in the email you replied to
   const batchId = "B" + Date.now().toString(36).toUpperCase();
   const lines = flagged.map((e, i) => \`\${i + 1}. From: \${e.from}\\n   "\${e.subject}"\\n   Reason: \${e.reason}\`).join("\\n\\n");
-  const instructions = "HOW TO HANDLE THESE EMAILS:\\nJust reply to this email with simple commands:\\nTRASH 1 — trash email number 1\\nSTAR 2 — star email number 2\\nUNSUB 3 — unsubscribe from email number 3\\nIGNORE 1 — leave email 1 alone\\nYou can combine them: TRASH 1, UNSUB 2, STAR 3\\n\\nI LEARN FROM YOUR ANSWERS:\\nBy default I save your answer as a rule for that exact sender, so I never ask about them again.\\nWant it to cover more? Add a scope word:\\nTRASH 1 DOMAIN — apply to everyone at that sender's domain\\nUNSUB 2 TYPE — apply to every email of that same kind (e.g. unsubscribe request, meeting request, pricing question)\\nTRASH 3 ONCE — just this once, do not learn a rule\\n\\nMANAGE LEARNED RULES:\\nReply RULES — I email you the full list of learned rules with their IDs\\nReply FORGET R123abc — delete that rule\\nReply FORGET ALL — delete every learned rule\\nThe agent will process your reply within the hour and send you a confirmation.";
-  const sent = sendNotification(\`🚩 \${flagged.length} email(s) need your attention [\${batchId}]\`, \`\${flagged.length} email(s) were flagged:\\n\\n\${lines}\\n\\nThese were NOT touched.\\n\\n\${instructions}\`, { hasFlagged: true });
-  if (sent) { storePendingFlagged(batchId, flagged); markThreadsFlagged(flagged); }
-}
-
-function sendNotification(subject, emailBody, opts) {
-  const hasFlagged = opts && opts.hasFlagged;
-  const freq = SETTINGS.notificationFrequency || "every-run";
-  if (freq === "action-only" && !hasFlagged) return false;
-  if (freq === "daily" && new Date().getHours() !== 8) return false;
-  try { GmailApp.sendEmail(SETTINGS.notificationEmail, subject, emailBody); return true; } catch (e) { return false; }
+  const instructions = "HOW TO HANDLE THESE EMAILS:\\nJust reply to this email with simple commands:\\nTRASH 1 — trash email number 1\\nSTAR 2 — star email number 2\\nUNSUB 3 — unsubscribe from email number 3\\nIGNORE 1 — leave email 1 alone\\nYou can combine them: TRASH 1, UNSUB 2, STAR 3\\nOr handle several at once: TRASH 1, 2, 4 or TRASH 1-3\\n\\nI LEARN FROM YOUR ANSWERS:\\nBy default I save your answer as a rule for that exact sender, so I never ask about them again.\\nWant it to cover more? Add a scope word:\\nTRASH 1 DOMAIN — apply to everyone at that sender's domain\\nUNSUB 2 TYPE — apply to every email of that same kind (e.g. unsubscribe request, meeting request, pricing question)\\nTRASH 3 ONCE — just this once, do not learn a rule\\n\\nMANAGE LEARNED RULES:\\nReply RULES — I email you the full list of learned rules with their IDs\\nReply FORGET R123abc — delete that rule\\nReply FORGET ALL — delete every learned rule\\nThe agent will process your reply within the hour and send you a confirmation.";
+  const did = actioned && actioned.length ? "\\n\\nWHAT I ALREADY DID:\\n" + actioned.join("\\n") : "";
+  // Save the list before sending, so your reply can always find it
+  storePendingFlagged(batchId, flagged);
+  try {
+    GmailApp.sendEmail(SETTINGS.notificationEmail, (subjectPrefix || "") + \`\${flagged.length} email(s) need your attention [\${batchId}]\`, \`\${flagged.length} email(s) were flagged:\\n\\n\${lines}\\n\\nThese were NOT touched.\\n\\n\${instructions}\${did}\`);
+  } catch (e) { return false; }
+  markThreadsFlagged(flagged);
+  return true;
 }
 
 function extractEmail(f) { const m = f.match(/<(.+?)>/); return m ? m[1].toLowerCase() : f.toLowerCase().trim(); }
 function extractName(f) { const m = f.match(/^([^<]+)</); return m ? m[1].trim() : f; }
-function getUnsubscribeUrl(msg) { try { const m = msg.getRawContent().match(/List-Unsubscribe:\\s*<(https?:\\/\\/[^>]+)>/i); return m ? m[1] : null; } catch (e) { return null; } }
-function attemptUnsubscribe(url) { try { const r = UrlFetchApp.fetch(url, { method: "get", followRedirects: true, muteHttpExceptions: true }); return r.getResponseCode() < 400; } catch (e) { return false; } }
+
+// Finds the sender's web unsubscribe link, and whether it supports one-click unsubscribe
+function getUnsubscribeInfo(msg) {
+  let header = "", post = "";
+  try { header = msg.getHeader("List-Unsubscribe") || ""; post = msg.getHeader("List-Unsubscribe-Post") || ""; } catch (e) {}
+  if (!header) {
+    try {
+      const raw = msg.getRawContent();
+      header = (raw.match(/^List-Unsubscribe:[ \\t]*(.*(?:\\r?\\n[ \\t]+.*)*)/im) || [])[1] || "";
+      post = (raw.match(/^List-Unsubscribe-Post:[ \\t]*(.*)/im) || [])[1] || "";
+    } catch (e) {}
+  }
+  // The header can list a mailto: link and a web link in any order
+  const m = header.replace(/\\s+/g, "").match(/<(https?:\\/\\/[^>]+)>/i);
+  return m ? { url: m[1], oneClick: /One-Click/i.test(post) } : null;
+}
+
+// "done" = the sender's one-click unsubscribe accepted it.
+// "opened" = the unsubscribe page loaded, but some senders still want a button clicked there.
+// null = it didn't work.
+function unsubscribe_(msg) {
+  const u = getUnsubscribeInfo(msg);
+  if (!u) return null;
+  try {
+    if (u.oneClick) {
+      const r = UrlFetchApp.fetch(u.url, { method: "post", contentType: "application/x-www-form-urlencoded", payload: "List-Unsubscribe=One-Click", followRedirects: true, muteHttpExceptions: true });
+      if (r.getResponseCode() < 300) return "done";
+    }
+    const r2 = UrlFetchApp.fetch(u.url, { method: "get", followRedirects: true, muteHttpExceptions: true });
+    return r2.getResponseCode() < 400 ? "opened" : null;
+  } catch (e) { return null; }
+}
+function unsubLine_(result, who) {
+  return result === "done"
+    ? "📧 Unsubscribed: " + who
+    : "📧 Opened the unsubscribe link for " + who + " and trashed the email (some senders ask you to confirm on their page)";
+}
 
 function testGemini() { Logger.log(JSON.stringify(askGemini("newsletter@example.com", "Example", "Weekly digest", "Top stories this week..."))); }
 function showMemory() { Logger.log(Memory.summarize()); }
@@ -338,7 +529,7 @@ function resetMemory() { Memory.reset(); }
 // deleteRule("R123abc") to delete one, resetRules() to delete all.
 function showRules() { Logger.log(Rules.summarize()); }
 function emailMyRules() {
-  GmailApp.sendEmail(SETTINGS.notificationEmail, "📘 Gmail Agent: your learned rules",
+  GmailApp.sendEmail(SETTINGS.notificationEmail, "Gmail Agent: your learned rules",
     "These are the rules I learned from your answers:\\n\\n" + Rules.summarize() +
     "\\n\\nTo delete one, reply to a flag email with: FORGET <rule_id>\\nTo delete all: FORGET ALL\\n\\n— Your Gmail AI Agent");
 }
@@ -358,16 +549,19 @@ function checkForReplies() {
     for (let i = 1; i < msgs.length; i++) {
       const msg = msgs[i];
       if (done.indexOf(msg.getId()) !== -1) continue;
-      if (msg.getFrom().toLowerCase().indexOf(me) === -1) continue;
+      // Replies count from this Gmail account or from the address the alerts are sent to
+      const from = extractEmail(msg.getFrom());
+      if (from !== me && from !== String(SETTINGS.notificationEmail || "").toLowerCase()) continue;
       const batch = (msg.getSubject() || "").match(/\\[(B[0-9A-Z]+)\\]/);
       if (!batch) continue;
       done.push(msg.getId());
+      try { msg.markRead(); } catch (e) {}
       // Only read what you typed — the quoted flag email contains example commands like "TRASH 1" and "FORGET ALL"
       const body = stripQuotedReply(msg.getPlainBody()).toUpperCase();
       const ruleResults = handleRuleCommands(body);
       const commands = parseCommands(body);
       if (commands.length === 0) {
-        if (ruleResults.length) GmailApp.sendEmail(SETTINGS.notificationEmail, "📘 Gmail Agent: rules updated", ruleResults.join("\\n") + "\\n\\n— Your Gmail AI Agent");
+        if (ruleResults.length) GmailApp.sendEmail(SETTINGS.notificationEmail, "Gmail Agent: rules updated", ruleResults.join("\\n") + "\\n\\n— Your Gmail AI Agent");
         continue;
       }
       const stored = getPendingFlagged(batch[1]);
@@ -383,14 +577,14 @@ function checkForReplies() {
           switch (cmd.action) {
             case "TRASH": emailThread.moveToTrash(); Memory.remember(flagged.senderEmail, "TRASH", "Trashed by reply"); results.push("🗑️ Trashed email " + cmd.number); break;
             case "STAR": emailThread.getMessages().forEach(m => m.star()); Memory.remember(flagged.senderEmail, "STAR", "Starred by reply"); results.push("⭐ Starred email " + cmd.number); break;
-            case "UNSUB": const url = getUnsubscribeUrl(emailThread.getMessages().slice(-1)[0]); if (url && attemptUnsubscribe(url)) { emailThread.moveToTrash(); Memory.remember(flagged.senderEmail, "UNSUB", "Unsubscribed by reply"); results.push("📧 Unsubscribed from email " + cmd.number); } else { results.push("⚠️ Could not unsubscribe from email " + cmd.number); } break;
+            case "UNSUB": { const r = unsubscribe_(emailThread.getMessages().slice(-1)[0]); if (r) { emailThread.moveToTrash(); Memory.remember(flagged.senderEmail, "UNSUB", "Unsubscribed by reply"); results.push(r === "done" ? "📧 Unsubscribed from email " + cmd.number : "📧 Opened the unsubscribe link for email " + cmd.number + " and trashed it (the sender may ask you to confirm on their page)"); } else { results.push("⚠️ Could not unsubscribe from email " + cmd.number + " (open it and use its unsubscribe link)"); } break; }
             case "IGNORE": Memory.remember(flagged.senderEmail, "FLAG", "Ignored by user"); results.push("✋ Ignored email " + cmd.number); break;
           }
           const learned = learnRuleFromAnswer(flagged, cmd);
           if (learned) results.push("   📘 Learned rule " + learned.rule_id + ": " + learned.pattern_type + " \\"" + learned.pattern_value + "\\" → " + learned.action + " (I won't ask again)");
         } catch(err) { results.push("❌ Error on email " + cmd.number + ": " + err.message); }
       }
-      GmailApp.sendEmail(SETTINGS.notificationEmail, "✅ Gmail Agent: Commands processed", "Your agent processed your reply:\\n\\n" + results.join("\\n") + "\\n\\n— Your Gmail AI Agent");
+      GmailApp.sendEmail(SETTINGS.notificationEmail, "Gmail Agent: commands processed", "Your agent processed your reply:\\n\\n" + results.join("\\n") + "\\n\\n— Your Gmail AI Agent");
     }
   }
   props.setProperty("processedReplies", JSON.stringify(done.slice(-200)));
@@ -405,9 +599,24 @@ function stripQuotedReply(body) {
   return text.substring(0, cut);
 }
 
+// Reads "TRASH 1", "TRASH 1, 2, 4", "TRASH 1 2 AND 4", "TRASH 1-3", each with an optional scope word after the numbers
 function parseCommands(text) {
-  const commands = []; const pattern = /(TRASH|STAR|UNSUB|IGNORE)\\s+(\\d+)\\s*(SENDER|DOMAIN|TYPE|ONCE)?/g; let match;
-  while ((match = pattern.exec(text)) !== null) { commands.push({ action: match[1], number: parseInt(match[2]), scope: (match[3] || "SENDER") }); }
+  const commands = [], seen = {};
+  const pattern = /\\b(TRASH|STAR|UNSUB|IGNORE)\\s+(\\d+(?:\\s*-\\s*\\d+)?(?:(?:\\s*,\\s*|\\s*&\\s*|\\s+AND\\s+|\\s+)\\d+(?:\\s*-\\s*\\d+)?)*)(?:\\s+(SENDER|DOMAIN|TYPE|ONCE)\\b)?/g;
+  let match;
+  while ((match = pattern.exec(text)) !== null) {
+    const scope = match[3] || "SENDER";
+    (match[2].match(/\\d+(?:\\s*-\\s*\\d+)?/g) || []).forEach(part => {
+      const ends = part.split("-").map(n => parseInt(n, 10));
+      const lo = Math.min(ends[0], ends[ends.length - 1]), hi = Math.max(ends[0], ends[ends.length - 1]);
+      for (let n = lo; n <= hi && n - lo < 100; n++) {
+        // A number named twice in one reply is handled once (the first command wins)
+        if (seen[n]) continue;
+        seen[n] = true;
+        commands.push({ action: match[1], number: n, scope: scope });
+      }
+    });
+  }
   return commands;
 }
 
@@ -439,16 +648,16 @@ function handleRuleCommands(text) {
 // Flag lists are kept per flag email (last 20), so you can reply to an older one and still hit the right emails
 function storePendingFlagged(batchId, flagged) {
   const props = PropertiesService.getScriptProperties();
-  props.setProperty("pendingFlagged_" + batchId, JSON.stringify(flagged));
+  saveBig_("pendingFlagged_" + batchId, flagged);
   const ids = JSON.parse(props.getProperty("pendingBatches") || "[]");
   ids.push(batchId);
-  while (ids.length > 20) props.deleteProperty("pendingFlagged_" + ids.shift());
+  while (ids.length > 20) deleteBig_("pendingFlagged_" + ids.shift());
   props.setProperty("pendingBatches", JSON.stringify(ids));
 }
-function getPendingFlagged(batchId) { const raw = PropertiesService.getScriptProperties().getProperty("pendingFlagged_" + batchId); return raw ? JSON.parse(raw) : []; }
+function getPendingFlagged(batchId) { const f = loadBig_("pendingFlagged_" + batchId, []); return Array.isArray(f) ? f : []; }
 
-// Threads already sent to you in a flag email, so they aren't flagged again every hour
-function loadFlaggedThreads() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty("flaggedThreads") || "{}"); } catch (e) { return {}; } }
+// Threads already sent to you in a flag email (or left alone by your rule), so they aren't checked again every hour
+function loadFlaggedThreads() { const m = loadBig_("flaggedThreads", {}); return (m && typeof m === "object") ? m : {}; }
 function wasFlagged(threadId) { return !!loadFlaggedThreads()[threadId]; }
 function markThreadsFlagged(flagged) {
   const m = loadFlaggedThreads();
@@ -456,7 +665,7 @@ function markThreadsFlagged(flagged) {
   const maxAge = (SETTINGS.lookbackDays + 1) * 86400000;
   flagged.forEach(f => { if (f.threadId) m[f.threadId] = now; });
   Object.keys(m).forEach(id => { if (now - m[id] > maxAge) delete m[id]; });
-  PropertiesService.getScriptProperties().setProperty("flaggedThreads", JSON.stringify(m));
+  saveBig_("flaggedThreads", m);
 }
 `;
   const withLicense = opts.license ? script + licenseModule(opts.license, !!opts.premium) : script;
