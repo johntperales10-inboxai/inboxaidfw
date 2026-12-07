@@ -389,7 +389,58 @@ function runAgent() {
     }
   }
   if (handled.length) markThreadsFlagged(handled);
+  try { sweepIgnoredNewsletters_(actioned); } catch (e) { Logger.log("Newsletter sweep failed: " + e.message); }
   report_(flagged, actioned);
+}
+
+// ---------- IGNORED NEWSLETTERS ----------
+// Once a day: a mailing list you haven't opened anything from in unsubscribeAfterDays days gets unsubscribed.
+// Only senders with an unsubscribe link and at least 2 emails, none of them opened or starred. Never a
+// trusted sender, a real person, or a sender you told me to star or leave alone. At most 10 a day.
+function sweepIgnoredNewsletters_(actioned) {
+  const days = Number(SETTINGS.unsubscribeAfterDays || 0);
+  if (!days) return;
+  const props = PropertiesService.getScriptProperties();
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  if (props.getProperty("ignoredSweepOn") === today) return;
+  props.setProperty("ignoredSweepOn", today);
+  const windowDays = days + 60;
+  const candidates = {};
+  GmailApp.search("is:unread -is:starred older_than:" + days + "d newer_than:" + windowDays + "d", 0, 100).forEach(thread => {
+    const msgs = thread.getMessages();
+    if (!msgs.length) return;
+    const msg = msgs[msgs.length - 1];
+    const email = extractEmail(msg.getFrom());
+    if (!candidates[email]) candidates[email] = msg;
+  });
+  let done = 0;
+  for (const email of Object.keys(candidates)) {
+    if (done >= 10) break;
+    const msg = candidates[email];
+    const subject = msg.getSubject() || "";
+    if (isAgentMail_(email, subject) || isTrustedSender(email) || isRealPerson(email, subject, "")) continue;
+    const rule = Rules.match(email, "");
+    if (rule && (rule.action === "STAR" || rule.action === "IGNORE")) continue;
+    const mem = Memory.recall(email);
+    if (mem && mem.action === "STAR") continue;
+    if (!getUnsubscribeInfo(msg)) continue;
+    // Every email from them in the window must still be unopened and unstarred
+    const threads = GmailApp.search("from:" + email + " newer_than:" + windowDays + "d", 0, 30);
+    let count = 0, opened = false;
+    threads.forEach(t => t.getMessages().forEach(m => {
+      if (extractEmail(m.getFrom()) !== email) return;
+      count++;
+      if (!m.isUnread() || m.isStarred()) opened = true;
+    }));
+    if (opened || count < 2) continue;
+    const r = unsubscribe_(msg);
+    if (!r) continue;
+    // Only trash threads that are entirely from this sender
+    threads.forEach(t => { if (t.getMessages().every(m => extractEmail(m.getFrom()) === email)) t.moveToTrash(); });
+    Memory.remember(email, "UNSUB", "Not opened in " + days + "+ days");
+    actioned.push(unsubLine_(r, email) + " (you hadn't opened their emails in " + days + "+ days)");
+    done++;
+  }
 }
 
 function processTrustedSenders(actioned) {
