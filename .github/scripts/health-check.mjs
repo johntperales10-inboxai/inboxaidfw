@@ -1,6 +1,10 @@
 // Read-only uptime check for herusoai.com (and the old inboxaidfw.com API). Runs on GitHub Actions; a failed run
 // makes GitHub email the repo owner. Never creates checkouts, purchases or charges.
-const SITE = "https://www.herusoai.com";
+// Checks go through the old address for now: it serves the same site, and once the
+// redirect in src/lib/domain-redirect.ts is on, fetch follows it to www.herusoai.com.
+// (Until herusoai.com's DNS reaches every network, GitHub's runners might still get
+// Squarespace's old address and send a false "site down" email.)
+const SITE = "https://www.inboxaidfw.com";
 // Old domain: scripts installed before the rename call its license API, and older
 // Stripe webhooks may point at it, so /api/ there must answer directly (no redirect).
 const OLD_SITE = "https://www.inboxaidfw.com";
