@@ -15,7 +15,7 @@ export function StageForm({ onBack, onSubmit, userEmail }: Props) {
   const [days, setDays] = useState(60);
   const [deleteSpam, setDeleteSpam] = useState(true);
   const [notificationEmail, setNotificationEmail] = useState(userEmail ?? "");
-  const [notificationFrequency, setNotificationFrequency] = useState<NotificationFrequency>("action-only");
+  const [notificationFrequency, setNotificationFrequency] = useState<NotificationFrequency>("daily");
   const [error, setError] = useState("");
 
   const updateSender = (i: number, v: string) => {
@@ -206,8 +206,8 @@ export function StageForm({ onBack, onSubmit, userEmail }: Props) {
             <p className="text-sm text-muted-foreground mt-1">How often should the agent reach out to you?</p>
             <div className="mt-4 space-y-3">
               {([
-                { value: "action-only", label: "Only when action needed", desc: "I'll only contact you when I find something I'm not sure about.", recommended: true },
-                { value: "daily", label: "Daily summary", desc: "I'll send you one message per day with everything I did." },
+                { value: "action-only", label: "Only when action needed", desc: "I'll only contact you when I find something I'm not sure about." },
+                { value: "daily", label: "Daily summary", desc: "I'll send you one message per day with everything I did.", recommended: true },
                 { value: "every-run", label: "Every run", desc: "I'll send you a message every hour (not recommended)." },
               ] as { value: NotificationFrequency; label: string; desc: string; recommended?: boolean }[]).map((opt) => {
                 const selected = notificationFrequency === opt.value;
