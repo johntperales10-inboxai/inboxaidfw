@@ -441,3 +441,94 @@
 
 /* The site-wide floating menu would sit on top of this page's own nav */
 body:has(.ib-landing) .ib-global-nav { display: none; }
+
+/* Theme switch button in the nav */
+.ib-landing .nav-theme {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border: 0; border-radius: 8px;
+  background: none; color: #f0f0f5; cursor: pointer;
+}
+.ib-landing .nav-theme:hover { background: rgba(255, 255, 255, 0.08); }
+.ib-landing .dot-red { background: #ff5f57; }
+.ib-landing .dot-yellow { background: #febc2e; }
+.ib-landing .dot-green { background: #28c840; }
+
+/* ── DARK MODE (black and white). html.dark is set by the theme switch. ── */
+html.dark .ib-landing { --bg: rgba(56, 56, 56, 0.86); --surface: rgba(43, 43, 43, 0.84); --text: #ececec; --text-2: #b5b5b5; --text-3: #949494; --blue: #ffffff; --blue-bright: #ffffff; --border: rgba(117, 117, 117, 0.45); --nav-bg: rgba(5, 5, 5, 0.76); background: #090909; }
+html.dark .ib-landing .ib-nav { border-bottom: 1px solid rgba(69, 69, 69, 0.28); }
+html.dark .ib-landing .nav-logo { color: #f0f0f0; }
+html.dark .ib-landing .nav-links a { color: #909090; }
+html.dark .ib-landing .nav-links a:hover { color: #f0f0f0; }
+html.dark .ib-landing .nav-burger { color: #f0f0f0; }
+html.dark .ib-landing .nav-mobile { background: rgba(5, 5, 5, 0.95); border-top: 1px solid rgba(69, 69, 69, 0.28); }
+html.dark .ib-landing .nav-mobile a { color: #f0f0f0; border-bottom: 1px solid rgba(69, 69, 69, 0.28); }
+html.dark .ib-landing .hero { background: rgba(4, 4, 4, 0.04); }
+html.dark .ib-landing .hero-headline { color: #f5f5f5; }
+html.dark .ib-landing .hero-sub { color: #a1a1a1; }
+html.dark .ib-landing .hero-tagline { color: #b0b0b0; }
+html.dark .ib-landing .btn-pill { color: #ffffff; }
+html.dark .ib-landing .btn-pill:hover { background: #666666; }
+html.dark .ib-landing .inbox-art { background: #141414; border: 1px solid #3a3a3a; }
+html.dark .ib-landing .inbox-bar { background: #1c1c1c; border-bottom: 1px solid #2c2c2c; }
+html.dark .ib-landing .inbox-title { color: #6e6e6e; }
+html.dark .ib-landing .inbox-row { border-bottom: 1px solid #2c2c2c; }
+html.dark .ib-landing .inbox-star { color: #c3c3c3; }
+html.dark .ib-landing .inbox-star-empty { color: #3a3a3a; }
+html.dark .ib-landing .inbox-sender { color: #a1a1a1; }
+html.dark .ib-landing .inbox-subject { color: #6e6e6e; }
+html.dark .ib-landing .badge-spam { background: #222222; }
+html.dark .ib-landing .badge-news { background: #282828; color: #999999; }
+html.dark .ib-landing .badge-star { background: #292929; color: #c3c3c3; }
+html.dark .ib-landing .tile-dark { background: linear-gradient(to bottom,
+    transparent 0, rgba(11, 11, 11, 0.90) 96px,
+    rgba(11, 11, 11, 0.90) calc(100% - 96px), transparent 100%); }
+html.dark .ib-landing .tile-black { background: linear-gradient(to bottom,
+    transparent 0, rgba(7, 7, 7, 0.93) 96px,
+    rgba(7, 7, 7, 0.93) calc(100% - 96px), transparent 100%); }
+html.dark .ib-landing .tile-light { background: linear-gradient(to bottom,
+    transparent 0, rgba(15, 15, 15, 0.88) 96px,
+    rgba(15, 15, 15, 0.88) calc(100% - 96px), transparent 100%); }
+html.dark .ib-landing .tile-white { background: linear-gradient(to bottom,
+    transparent 0, rgba(16, 16, 16, 0.87) 96px,
+    rgba(16, 16, 16, 0.87) calc(100% - 96px), transparent 100%); }
+html.dark .ib-landing .tile-dark .tile-headline, html.dark .ib-landing .tile-black .tile-headline { color: #f5f5f5; }
+html.dark .ib-landing .tile-dark .tile-body, html.dark .ib-landing .tile-black .tile-body { color: #a1a1a1; }
+html.dark .ib-landing .problem-section { background: linear-gradient(to bottom,
+    transparent 0, rgba(9, 9, 9, 0.91) 96px,
+    rgba(9, 9, 9, 0.91) calc(100% - 96px), transparent 100%); }
+html.dark .ib-landing .problem-headline { color: #f5f5f5; }
+html.dark .ib-landing .problem-card { background: rgba(19, 19, 19, 0.68); border: 1px solid rgba(66, 66, 66, 0.5); }
+html.dark .ib-landing .problem-title { color: #f5f5f5; }
+html.dark .ib-landing .problem-body { color: #a1a1a1; }
+html.dark .ib-landing .setup-section { background: linear-gradient(to bottom,
+    transparent 0, rgba(15, 15, 15, 0.88) 96px,
+    rgba(15, 15, 15, 0.88) calc(100% - 96px), transparent 100%); }
+html.dark .ib-landing .pricing-section { background: linear-gradient(to bottom,
+    transparent 0, rgba(16, 16, 16, 0.87) 96px,
+    rgba(16, 16, 16, 0.87) calc(100% - 96px), transparent 100%); }
+html.dark .ib-landing .pricing-premium { background: rgba(13, 13, 13, 0.82); border: 1px solid rgba(82, 82, 82, 0.55); }
+html.dark .ib-landing .pricing-premium .pricing-price { color: #f5f5f5; }
+html.dark .ib-landing .pricing-premium .pricing-once { color: #6e6e6e; }
+html.dark .ib-landing .pricing-premium .pricing-features li { color: #a1a1a1; }
+html.dark .ib-landing .pricing-premium .pricing-note { color: #6e6e6e; }
+html.dark .ib-landing .btn-pill-dark { color: #ffffff; }
+html.dark .ib-landing .btn-pill-dark:hover { background: #666666; }
+html.dark .ib-landing .btn-pill-outline:hover { background: rgba(197, 197, 197, 0.18); color: #d9d9d9; }
+html.dark .ib-landing .code-row input { background: rgba(5, 5, 5, 0.5); }
+html.dark .ib-landing .faq-section { background: linear-gradient(to bottom,
+    transparent 0, rgba(11, 11, 11, 0.90) 96px,
+    rgba(11, 11, 11, 0.90) calc(100% - 96px), transparent 100%); }
+html.dark .ib-landing .faq-list details { background: rgba(19, 19, 19, 0.68); border: 1px solid rgba(66, 66, 66, 0.5); }
+html.dark .ib-landing .faq-list details[open] { border-color: rgba(135, 135, 135, 0.55); }
+html.dark .ib-landing .faq-list summary { color: #f5f5f5; }
+html.dark .ib-landing .faq-list details p { color: #a1a1a1; }
+html.dark .ib-landing .reviews-wrap { background: linear-gradient(to bottom,
+    transparent 0, rgba(7, 7, 7, 0.93) 96px,
+    rgba(7, 7, 7, 0.93) calc(100% - 96px), transparent 100%); }
+html.dark .ib-landing footer { background: rgba(8, 8, 8, 0.82); border-top: 1px solid rgba(58, 58, 58, 0.3); }
+html.dark .ib-landing .btn-pill, html.dark .ib-landing .btn-pill-dark { color: #000; }
+html.dark .ib-landing .btn-pill:hover, html.dark .ib-landing .btn-pill-dark:hover { background: #d4d4d4; }
+html.dark .ib-landing .btn-pill-outline:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+html.dark .ib-landing .dot-red { background: #5c5c5c; }
+html.dark .ib-landing .dot-yellow { background: #8a8a8a; }
+html.dark .ib-landing .dot-green { background: #bdbdbd; }

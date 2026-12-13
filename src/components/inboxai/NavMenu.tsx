@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { ThemeToggle } from "./ThemeToggle";
 
 const sectionLinks = [
   { label: "Home", href: "/#top" },
@@ -32,6 +33,7 @@ export function NavMenu() {
   return (
     <div ref={ref} className="ib-global-nav fixed top-4 right-4 z-50">
       <div className="flex items-center gap-2">
+        <ThemeToggle className="size-9 rounded-lg border border-border bg-card/90 backdrop-blur flex items-center justify-center text-foreground hover:border-primary/50 hover:text-primary transition-colors shadow-lg" />
         <Link
           to="/premium" search={{ upgrade: undefined }}
           className="h-9 px-3 rounded-lg border border-primary/50 bg-card/90 backdrop-blur text-primary text-xs font-medium flex items-center hover:border-primary hover:bg-primary/10 transition-colors shadow-lg"

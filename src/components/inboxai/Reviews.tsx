@@ -27,7 +27,7 @@ function Stars({ value, onChange, size = 18 }: { value: number; onChange?: (n: n
           >
             <Star
               style={{ width: size, height: size }}
-              className={filled ? "fill-yellow-400 text-yellow-400" : "text-muted-foreground/40"}
+              className={filled ? "fill-yellow-400 text-yellow-400 dark:text-white" : "text-muted-foreground/40"}
             />
           </button>
         );
@@ -176,7 +176,7 @@ export function Reviews() {
               rows={4}
               className="w-full px-3 py-2 rounded-md bg-background border border-border text-sm focus:outline-none focus:border-primary/50 resize-none"
             />
-            <p className={`mt-1 text-xs text-right ${remaining < 30 ? "text-yellow-400" : "text-muted-foreground"}`}>
+            <p className={`mt-1 text-xs text-right ${remaining < 30 ? "text-yellow-400 dark:text-white" : "text-muted-foreground"}`}>
               {remaining} characters left
             </p>
           </div>

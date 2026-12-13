@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { HerusoLogo } from "./HerusoLogo";
+import { ThemeToggle } from "./ThemeToggle";
+import { THEME_EVENT } from "@/lib/theme";
 import { Link } from "@tanstack/react-router";
 import { Reviews } from "./Reviews";
 import { useCheckout } from "@/lib/useCheckout";
@@ -68,15 +70,15 @@ const faqs = [
   { q: "Can I stop it whenever I want?", a: "Yes. You can pause it instantly by running one function, or fully remove all access from your Google account settings." },
 ];
 
-// Drifting blue orbs blended with "screen" so overlaps glow brighter.
+// Drifting blue orbs (gray in dark mode) blended with "screen" so overlaps glow brighter.
 const orbs = [
-  { bx: 0.2, by: 0.3, r: 0.55, rgb: [0, 51, 170], fx: 0.4, fy: 0.45, px: 0, py: 1.1, pr: 1.4, pp: 0 },
-  { bx: 0.8, by: 0.2, r: 0.45, rgb: [0, 136, 255], fx: 0.55, fy: 0.38, px: 2.1, py: 0.5, pr: 1.0, pp: 2.4 },
-  { bx: 0.5, by: 0.7, r: 0.62, rgb: [0, 20, 68], fx: 0.32, fy: 0.58, px: 1.0, py: 3.1, pr: 1.2, pp: 1.2 },
-  { bx: 0.3, by: 0.5, r: 0.4, rgb: [0, 200, 255], fx: 0.62, fy: 0.44, px: 3.5, py: 0.8, pr: 1.6, pp: 4.0 },
-  { bx: 0.72, by: 0.62, r: 0.5, rgb: [60, 0, 210], fx: 0.47, fy: 0.65, px: 0.8, py: 2.2, pr: 0.8, pp: 0.5 },
-  { bx: 0.6, by: 0.1, r: 0.38, rgb: [0, 85, 221], fx: 0.71, fy: 0.36, px: 4.2, py: 1.5, pr: 1.8, pp: 3.3 },
-  { bx: 0.1, by: 0.82, r: 0.44, rgb: [0, 180, 255], fx: 0.38, fy: 0.7, px: 1.8, py: 4.4, pr: 1.2, pp: 1.8 },
+  { bx: 0.2, by: 0.3, r: 0.55, rgb: [0, 51, 170], dark: [30, 30, 30], fx: 0.4, fy: 0.45, px: 0, py: 1.1, pr: 1.4, pp: 0 },
+  { bx: 0.8, by: 0.2, r: 0.45, rgb: [0, 136, 255], dark: [70, 70, 70], fx: 0.55, fy: 0.38, px: 2.1, py: 0.5, pr: 1.0, pp: 2.4 },
+  { bx: 0.5, by: 0.7, r: 0.62, rgb: [0, 20, 68], dark: [11, 11, 11], fx: 0.32, fy: 0.58, px: 1.0, py: 3.1, pr: 1.2, pp: 1.2 },
+  { bx: 0.3, by: 0.5, r: 0.4, rgb: [0, 200, 255], dark: [97, 97, 97], fx: 0.62, fy: 0.44, px: 3.5, py: 0.8, pr: 1.6, pp: 4.0 },
+  { bx: 0.72, by: 0.62, r: 0.5, rgb: [60, 0, 210], dark: [17, 17, 17], fx: 0.47, fy: 0.65, px: 0.8, py: 2.2, pr: 0.8, pp: 0.5 },
+  { bx: 0.6, by: 0.1, r: 0.38, rgb: [0, 85, 221], dark: [46, 46, 46], fx: 0.71, fy: 0.36, px: 4.2, py: 1.5, pr: 1.8, pp: 3.3 },
+  { bx: 0.1, by: 0.82, r: 0.44, rgb: [0, 180, 255], dark: [88, 88, 88], fx: 0.38, fy: 0.7, px: 1.8, py: 4.4, pr: 1.2, pp: 1.8 },
 ];
 
 function useOrbCanvas() {
@@ -96,14 +98,15 @@ function useOrbCanvas() {
       const t = ts * 0.001;
       const W = canvas.width, H = canvas.height, D = Math.max(W, H);
       ctx.globalCompositeOperation = "source-over";
-      ctx.fillStyle = "#000a14";
+      const dark = document.documentElement.classList.contains("dark");
+      ctx.fillStyle = dark ? "#000000" : "#000a14";
       ctx.fillRect(0, 0, W, H);
       ctx.globalCompositeOperation = "screen";
       for (const o of orbs) {
         const x = (o.bx + 0.35 * Math.sin(t * o.fx + o.px)) * W;
         const y = (o.by + 0.35 * Math.cos(t * o.fy + o.py)) * H;
         const r = (o.r + 0.06 * Math.sin(t * o.pr * 0.4 + o.pp)) * D;
-        const [R, G, B] = o.rgb;
+        const [R, G, B] = dark ? o.dark : o.rgb;
         const g = ctx.createRadialGradient(x, y, 0, x, y, r);
         g.addColorStop(0, `rgba(${R},${G},${B},0.78)`);
         g.addColorStop(0.4, `rgba(${R},${G},${B},0.36)`);
@@ -121,11 +124,16 @@ function useOrbCanvas() {
       resize();
       if (reduceMotion) draw(0);
     };
+    const onTheme = () => {
+      if (reduceMotion) draw(0);
+    };
     window.addEventListener("resize", onResize);
+    window.addEventListener(THEME_EVENT, onTheme);
     frame = requestAnimationFrame(draw);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener(THEME_EVENT, onTheme);
     };
   }, []);
   return ref;
@@ -159,6 +167,7 @@ export function Landing() {
             <li><Link to="/signin">Sign in</Link></li>
           </ul>
           <div className="nav-right">
+            <ThemeToggle className="nav-theme" />
             <a className="nav-premium" href="#pricing">Premium</a>
             <button
               type="button"
@@ -200,9 +209,9 @@ export function Landing() {
 
         <div className="inbox-art" aria-hidden="true">
           <div className="inbox-bar">
-            <div className="inbox-dot" style={{ background: "#ff5f57" }} />
-            <div className="inbox-dot" style={{ background: "#febc2e" }} />
-            <div className="inbox-dot" style={{ background: "#28c840" }} />
+            <div className="inbox-dot dot-red" />
+            <div className="inbox-dot dot-yellow" />
+            <div className="inbox-dot dot-green" />
             <span className="inbox-title">Gmail — Primary</span>
           </div>
           <div className="inbox-rows">

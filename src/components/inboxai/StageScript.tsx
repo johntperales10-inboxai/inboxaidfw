@@ -66,12 +66,12 @@ export function StageScript({ script, premium = false, onBack }: Props) {
           <p className="text-sm text-foreground">Your settings have been baked into the script below.</p>
         </div>
 
-        <div className="mt-6 relative rounded-xl overflow-hidden border border-border bg-[oklch(0.15_0.015_265)]">
+        <div className="mt-6 relative rounded-xl overflow-hidden border border-border bg-[oklch(0.15_0.015_265)] dark:bg-[oklch(0.15_0_0)]">
           <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-card/40">
             <div className="flex gap-1.5">
-              <span className="size-2.5 rounded-full bg-[oklch(0.65_0.22_25)]" />
-              <span className="size-2.5 rounded-full bg-[oklch(0.78_0.18_85)]" />
-              <span className="size-2.5 rounded-full bg-success" />
+              <span className="size-2.5 rounded-full bg-[oklch(0.65_0.22_25)] dark:bg-[oklch(0.45_0_0)]" />
+              <span className="size-2.5 rounded-full bg-[oklch(0.78_0.18_85)] dark:bg-[oklch(0.6_0_0)]" />
+              <span className="size-2.5 rounded-full bg-success dark:bg-[oklch(0.78_0_0)]" />
             </div>
             <button
               onClick={copy}

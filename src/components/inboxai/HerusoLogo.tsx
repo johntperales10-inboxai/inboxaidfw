@@ -1,30 +1,27 @@
 // Heruso AI "App Tile" logo: a slanted H whose bar shoots forward as an arrow,
 // with an AI spark, cut out of a rounded square tile.
-export const LOGO_TILE_FROM = "#9DBCFF";
-export const LOGO_TILE_TO = "#5B8CFF";
-export const LOGO_MARK = "#0b1533";
-
+// Light mode: blue tile with a navy mark. Dark mode: white tile with a black mark.
 export function HerusoLogo({ size = 24, className }: { size?: number; className?: string }) {
   const gid = `heruso-tile-${size}`;
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 220 220"
-      className={className}
-      role="img"
-      aria-label="Heruso AI logo"
-    >
+    <svg width={size} height={size} viewBox="0 0 220 220" className={className} role="img" aria-label="Heruso AI logo">
       <defs>
         <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor={LOGO_TILE_FROM} />
-          <stop offset="1" stopColor={LOGO_TILE_TO} />
+          <stop offset="0" stopColor="#9DBCFF" />
+          <stop offset="1" stopColor="#5B8CFF" />
         </linearGradient>
       </defs>
-      <rect x="10" y="10" width="200" height="200" rx="46" fill={`url(#${gid})`} />
+      <rect className="dark:hidden" x="10" y="10" width="200" height="200" rx="46" fill={`url(#${gid})`} />
+      <rect className="hidden dark:block" x="10" y="10" width="200" height="200" rx="46" fill="#FFFFFF" />
       <g transform="translate(110 110) scale(0.8) translate(-122 -100)">
         <g transform="skewX(-14) translate(26 0)">
-          <g fill="none" stroke={LOGO_MARK} strokeWidth="16" strokeLinecap="round" strokeLinejoin="round">
+          <g
+            className="stroke-[#0b1533] dark:stroke-black"
+            fill="none"
+            strokeWidth="16"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <path d="M60 46 L60 156" />
             <path d="M128 46 L128 156" />
             <path d="M60 101 L168 101" />
@@ -32,7 +29,7 @@ export function HerusoLogo({ size = 24, className }: { size?: number; className?
           </g>
         </g>
         <path
-          fill={LOGO_MARK}
+          className="fill-[#0b1533] dark:fill-black"
           d="M186 36 Q189.08 46.92 200 50 Q189.08 53.08 186 64 Q182.92 53.08 172 50 Q182.92 46.92 186 36Z"
         />
       </g>
