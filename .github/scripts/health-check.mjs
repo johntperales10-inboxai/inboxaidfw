@@ -1,6 +1,9 @@
-// Read-only uptime check for inboxaidfw.com. Runs on GitHub Actions; a failed run
+// Read-only uptime check for herusoai.com (and the old inboxaidfw.com API). Runs on GitHub Actions; a failed run
 // makes GitHub email the repo owner. Never creates checkouts, purchases or charges.
-const SITE = "https://www.inboxaidfw.com";
+const SITE = "https://www.herusoai.com";
+// Old domain: scripts installed before the rename call its license API, and older
+// Stripe webhooks may point at it, so /api/ there must answer directly (no redirect).
+const OLD_SITE = "https://www.inboxaidfw.com";
 const failures = [];
 const check = (name, pass, info = "") => {
   console.log(`${pass ? "PASS" : "FAIL"}  ${name}  ${info}`);
@@ -59,6 +62,18 @@ for (const hook of ["stripe-webhook", "gumroad-webhook"]) {
     check(`${hook} rejects unsigned`, res.status >= 400 && res.status < 500 && res.status !== 404, `${res.status}`);
   } catch (e) {
     check(hook, false, e.message);
+  }
+}
+
+for (const [name, path, body] of [
+  ["old-domain license still answers", "/api/public/license", JSON.stringify({ email: "health-check@example.com", key: "not-a-real-key" })],
+  ["old-domain stripe-webhook still answers", "/api/public/stripe-webhook", "{}"],
+]) {
+  try {
+    const { res } = await get(OLD_SITE + path, { method: "POST", body, headers: { "content-type": "application/json" }, redirect: "manual" });
+    check(name, res.status >= 400 && res.status < 500 && res.status !== 404, `${res.status}`);
+  } catch (e) {
+    check(name, false, e.message);
   }
 }
 

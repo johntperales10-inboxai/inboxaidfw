@@ -27,10 +27,10 @@ export type License = { email: string; key: string };
 function licenseModule(l: License, premium: boolean): string {
   return `
 // ============================================================
-//  SUBSCRIPTION CHECK — once a day this asks inboxaidfw.com if
+//  SUBSCRIPTION CHECK — once a day this asks herusoai.com if
 //  your subscription is active. Only your email and license key are sent.
 // ============================================================
-const LICENSE = { email: ${JSON.stringify(l.email)}, key: ${JSON.stringify(l.key)}, url: "https://www.inboxaidfw.com/api/public/license" };
+const LICENSE = { email: ${JSON.stringify(l.email)}, key: ${JSON.stringify(l.key)}, url: "https://www.herusoai.com/api/public/license" };
 
 function licenseStatus_() {
   const props = PropertiesService.getScriptProperties();
@@ -48,7 +48,7 @@ function licenseStatus_() {
       if (j.tier) tier = j.tier;
       props.setProperties({ licenseStatus: status, licenseTier: tier, licenseCheckedAt: String(Date.now()) });
       if (was === "active" && status !== "active") {
-        try { GmailApp.sendEmail(SETTINGS.notificationEmail, "Your Heruso AI subscription has ended", "Your Heruso AI subscription is no longer active, so your Gmail agent has paused.\\n\\nTo turn it back on, subscribe again at https://inboxaidfw.com/#pricing with the same email. The agent picks it up within a day, no need to change your script.\\n\\nQuestions? Email herusoaidfw@gmail.com"); } catch (e) {}
+        try { GmailApp.sendEmail(SETTINGS.notificationEmail, "Your Heruso AI subscription has ended", "Your Heruso AI subscription is no longer active, so your Gmail agent has paused.\\n\\nTo turn it back on, subscribe again at https://herusoai.com/#pricing with the same email. The agent picks it up within a day, no need to change your script.\\n\\nQuestions? Email herusoaidfw@gmail.com"); } catch (e) {}
       }
     }
   } catch (e) {}

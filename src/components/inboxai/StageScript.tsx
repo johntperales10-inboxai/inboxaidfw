@@ -11,7 +11,7 @@ const dashboardSteps = [
   "In the same script editor, click the blue Deploy button (top right) → New deployment.",
   "Click the gear ⚙ next to “Select type” and choose Web app.",
   "Set Execute as: Me, and Who has access: Only myself. Click Deploy, then Authorize access if Google asks.",
-  "Copy the Web app URL. That's your private Priority Inbox. Bookmark it, or save it on inboxaidfw.com/dashboard so it's one click away.",
+  "Copy the Web app URL. That's your private Priority Inbox. Bookmark it, or save it on herusoai.com/dashboard so it's one click away.",
 ];
 
 const steps = [

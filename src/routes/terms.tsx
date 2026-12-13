@@ -16,7 +16,7 @@ function TermsPage() {
     <LegalPage title="Terms of Service" updated="November 23, 2026">
       <section>
         <p>
-          These terms apply to your use of www.inboxaidfw.com and the Heruso AI Gmail agent (“Heruso AI”, formerly InboxAI). By buying or
+          These terms apply to your use of www.herusoai.com and the Heruso AI Gmail agent (“Heruso AI”, formerly InboxAI). By buying or
           using Heruso AI you agree to them. Our{" "}
           <Link to="/privacy">Privacy Policy</Link> explains how we handle your data.
         </p>

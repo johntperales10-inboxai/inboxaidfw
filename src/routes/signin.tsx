@@ -33,7 +33,7 @@ function SignInPage() {
     setSigningIn(true);
     try {
       // Direct Supabase Google OAuth — works identically on every origin
-      // (lovable.app, inboxaidfw.com, vercel.app) as long as the origin's
+      // (lovable.app, herusoai.com, inboxaidfw.com, vercel.app) as long as the origin's
       // /auth/callback URL is allow-listed in the auth redirect settings.
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",

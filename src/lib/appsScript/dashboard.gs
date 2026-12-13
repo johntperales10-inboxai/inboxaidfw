@@ -18,7 +18,7 @@ function requirePremium_() {
   if (typeof licenseStatus_ !== "function") return;
   const l = licenseStatus_();
   if (!l.active || l.tier !== "premium") {
-    throw new Error("Your Heruso AI Premium subscription isn't active. Renew at https://inboxaidfw.com/premium");
+    throw new Error("Your Heruso AI Premium subscription isn't active. Renew at https://www.herusoai.com/premium");
   }
 }
 

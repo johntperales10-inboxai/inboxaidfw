@@ -17,7 +17,7 @@ function PrivacyPage() {
       <section>
         <p>
           Heruso AI (formerly InboxAI; “we”, “us”) is a Gmail automation product run from Keller, Texas. This policy explains what
-          information we collect when you use www.inboxaidfw.com and the Heruso AI Gmail agent, how we use it, and the
+          information we collect when you use www.herusoai.com and the Heruso AI Gmail agent, how we use it, and the
           choices you have.
         </p>
       </section>
@@ -49,7 +49,7 @@ function PrivacyPage() {
           short excerpts of emails (sender, subject, and a preview) to Google’s Gemini AI using an API key you
           provide. This all happens between your Google account and Google. Heruso AI does not receive this data.
           Once a day the script sends your purchase email and license key (never any email content) to
-          inboxaidfw.com to check that your subscription is active. You can stop the agent at any time by running <code>stopAgent</code> or removing its access at
+          herusoai.com to check that your subscription is active. You can stop the agent at any time by running <code>stopAgent</code> or removing its access at
           myaccount.google.com/permissions.
         </p>
       </section>
