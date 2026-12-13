@@ -38,11 +38,11 @@ export function useCheckout(tier: Tier) {
         window.location.href = r.url;
         return;
       }
-      setCodeError(r.error ?? "Checkout is unavailable right now. Please email inboxaidfw@gmail.com.");
+      setCodeError(r.error ?? "Checkout is unavailable right now. Please email herusoaidfw@gmail.com.");
       if (r.error && code) setAppliedCode(null);
     } catch (e) {
       console.error("Stripe checkout failed", e);
-      setCodeError("Checkout is unavailable right now. Please try again or email inboxaidfw@gmail.com.");
+      setCodeError("Checkout is unavailable right now. Please try again or email herusoaidfw@gmail.com.");
     }
     setBusy(false);
   };

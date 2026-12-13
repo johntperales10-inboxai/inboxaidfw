@@ -76,7 +76,7 @@ function Index() {
 
   const handleBuild = (s: AgentSettings): string | void => {
     if (purchase !== "verified") {
-      return "We could not find an active Heruso AI subscription. Please make sure you signed in with the Google account for the email you used at checkout. If you need help, email inboxaidfw@gmail.com";
+      return "We could not find an active Heruso AI subscription. Please make sure you signed in with the Google account for the email you used at checkout. If you need help, email herusoaidfw@gmail.com";
     }
     setScript(generateScript(s, { premium: isPremium, license }));
     setStage(3);

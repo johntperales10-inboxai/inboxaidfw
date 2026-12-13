@@ -5,7 +5,7 @@ repo/folder names, Vercel and Supabase projects, env var names, database tables,
 the `src/components/inboxai/` folder, the `inboxai-mcp` ID, the `inboxai.dashboardUrl`
 browser storage key (renaming it would make customers lose their saved dashboard link),
 the PDF file name `public/inboxai-setup-guide.pdf` (so links already sent keep working),
-and every link to `inboxaidfw.com` / `inboxaidfw@gmail.com`.
+and every link to `inboxaidfw.com`. (The support email was later changed to `herusoaidfw@gmail.com`.)
 
 ## Redirecting the old domain once the new one is bought
 

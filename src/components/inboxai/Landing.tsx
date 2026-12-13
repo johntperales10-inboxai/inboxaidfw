@@ -303,7 +303,7 @@ export function Landing() {
                   <button type="button" className="btn-pill-dark" disabled>Coming soon</button>
                   <p className="pricing-note">
                     The Priority Dashboard is moving into your own Google account for extra privacy. Questions?{" "}
-                    <a href="mailto:inboxaidfw@gmail.com">inboxaidfw@gmail.com</a>
+                    <a href="mailto:herusoaidfw@gmail.com">herusoaidfw@gmail.com</a>
                   </p>
                 </>
               )}
@@ -358,7 +358,7 @@ export function Landing() {
         <div className="footer-inner">
           <p className="footer-text">
             Heruso AI — Gmail AI automation · Keller, TX<br />
-            Questions? <a href="mailto:inboxaidfw@gmail.com">inboxaidfw@gmail.com</a><br />
+            Questions? <a href="mailto:herusoaidfw@gmail.com">herusoaidfw@gmail.com</a><br />
             <a href={MANAGE_SUBSCRIPTION_HREF}>Manage subscription</a> · <Link to="/privacy">Privacy Policy</Link> · <Link to="/terms">Terms of Service</Link><br />
             Copyright © 2026 Heruso AI. All rights reserved.
           </p>

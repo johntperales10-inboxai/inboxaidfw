@@ -39,7 +39,7 @@ export const startCheckout = createServerFn({ method: "POST" })
     const price =
       data.tier === "premium" ? process.env.STRIPE_PRICE_PREMIUM : process.env.STRIPE_PRICE_BASIC;
     if (!key || !price) {
-      return { url: null, error: "Checkout is unavailable right now. Please email inboxaidfw@gmail.com." };
+      return { url: null, error: "Checkout is unavailable right now. Please email herusoaidfw@gmail.com." };
     }
 
     const origin = new URL(getRequest().url).origin;

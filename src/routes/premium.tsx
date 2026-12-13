@@ -136,7 +136,7 @@ function PremiumPage() {
             </span>
             <p className="mt-3 text-xs text-muted-foreground max-w-md">
               We're moving the Priority Dashboard into your own Google account so your email never leaves it.
-              Want to hear when it's ready? Email inboxaidfw@gmail.com.
+              Want to hear when it's ready? Email herusoaidfw@gmail.com.
             </p>
           </div>
         ) : (

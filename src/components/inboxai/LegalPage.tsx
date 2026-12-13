@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 
-export const CONTACT_EMAIL = "inboxaidfw@gmail.com";
+export const CONTACT_EMAIL = "herusoaidfw@gmail.com";
 
 // Shared layout for /privacy and /terms (Google's OAuth consent screen links to both).
 export function LegalPage({ title, updated, children }: { title: string; updated: string; children: ReactNode }) {
