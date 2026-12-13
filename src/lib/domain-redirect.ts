@@ -3,10 +3,9 @@
 // The old domain's /api/ paths are NOT redirected: scripts installed before the rename
 // call /api/public/license there every day, and older Stripe webhooks may post there.
 export const CANONICAL_ORIGIN = "https://www.herusoai.com";
-// Off until herusoai.com's DNS has reached every network (it moved to Vercel's nameservers on
-// 2026-12-13). Turning it on earlier could send visitors whose internet still has the old
-// Squarespace address to a "Coming Soon" page. While off, both domains serve the same site.
-export const REDIRECTS_ON = false;
+// Turned on 2026-12-13 after herusoai.com's DNS reached Google, Cloudflare and Quad9.
+// Set to false to make both domains serve the site directly again.
+export const REDIRECTS_ON = true;
 const OLD_HOSTS = new Set(["inboxaidfw.com", "www.inboxaidfw.com"]);
 
 export function domainRedirect(request: Request, enabled = REDIRECTS_ON): Response | null {
