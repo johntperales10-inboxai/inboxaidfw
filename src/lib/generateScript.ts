@@ -42,9 +42,11 @@ function licenseStatus_() {
     const r = UrlFetchApp.fetch(LICENSE.url, { method: "post", contentType: "application/json", payload: JSON.stringify({ email: LICENSE.email, key: LICENSE.key }), muteHttpExceptions: true });
     const code = r.getResponseCode();
     if (code === 200 || code === 403) {
-      const j = code === 200 ? JSON.parse(r.getContentText()) : { active: false };
+      // Only trust a JSON answer from our server; a 403 web page from anything else
+      // (parking page, firewall) fails JSON.parse and is ignored, so the agent keeps running.
+      const j = JSON.parse(r.getContentText());
       const was = status;
-      status = j.active ? "active" : "inactive";
+      status = code === 200 && j.active ? "active" : "inactive";
       if (j.tier) tier = j.tier;
       props.setProperties({ licenseStatus: status, licenseTier: tier, licenseCheckedAt: String(Date.now()) });
       if (was === "active" && status !== "active") {
