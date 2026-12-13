@@ -93,6 +93,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/030b5155-3f48-4776-a904-afe2b67e09d2/id-preview-d25ce7ba--c8d36047-b4c4-469b-aeab-a63b6a467594.lovable.app-1781488407367.png" },
     ],
     links: [
+      { rel: "icon", type: "image/svg+xml", href: "/heruso-icon.svg" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" },

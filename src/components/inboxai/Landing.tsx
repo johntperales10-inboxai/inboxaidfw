@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { HerusoLogo } from "./HerusoLogo";
 import { Link } from "@tanstack/react-router";
 import { Reviews } from "./Reviews";
 import { useCheckout } from "@/lib/useCheckout";
@@ -150,7 +151,7 @@ export function Landing() {
 
       <nav className="ib-nav" aria-label="Main">
         <div className="nav-inner">
-          <a className="nav-logo" href="#top">Heruso AI.</a>
+          <a className="nav-logo" href="#top"><HerusoLogo size={22} />Heruso AI.</a>
           <ul className="nav-links">
             {navLinks.map((l) => (
               <li key={l.href}><a href={l.href}>{l.label}</a></li>
@@ -183,6 +184,7 @@ export function Landing() {
       </nav>
 
       <section className="hero" id="top">
+        <HerusoLogo size={76} className="hero-logo" />
         <p className="eyebrow">No coding required · Runs inside your Google account</p>
         <h1 className="hero-headline">Your Gmail inbox,<br />managed by AI.</h1>
         <p className="hero-sub">
