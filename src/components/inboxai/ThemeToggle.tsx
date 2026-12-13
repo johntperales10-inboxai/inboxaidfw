@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
-import { getTheme, setTheme, THEME_EVENT, type Theme } from "@/lib/theme";
+import { applyFavicon, getTheme, setTheme, THEME_EVENT, type Theme } from "@/lib/theme";
 
 // One button that flips between light mode (blue) and dark mode (black and white).
 export function ThemeToggle({ className }: { className?: string }) {
@@ -9,6 +9,7 @@ export function ThemeToggle({ className }: { className?: string }) {
   useEffect(() => {
     const sync = () => setLocal(getTheme());
     sync();
+    applyFavicon(getTheme());
     window.addEventListener(THEME_EVENT, sync);
     return () => window.removeEventListener(THEME_EVENT, sync);
   }, []);
