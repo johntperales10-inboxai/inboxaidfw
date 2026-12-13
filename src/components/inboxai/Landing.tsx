@@ -58,7 +58,7 @@ const premiumFeatures = [
 ];
 
 const faqs = [
-  { q: "Doesn't Google already do this?", a: "Gmail has basic filters you set up manually — you write the rules, you maintain them, and they never learn. InboxAI reads and understands every email, makes decisions automatically, gets smarter from your answers, and runs itself every hour. Gmail gives you a filing cabinet. InboxAI gives you a personal assistant." },
+  { q: "Doesn't Google already do this?", a: "Gmail has basic filters you set up manually — you write the rules, you maintain them, and they never learn. Heruso AI reads and understands every email, makes decisions automatically, gets smarter from your answers, and runs itself every hour. Gmail gives you a filing cabinet. Heruso AI gives you a personal assistant." },
   { q: "Is my email safe?", a: "Yes. The agent runs entirely inside your own Google account — nobody else ever sees your emails. You can revoke access any time from your Google account settings." },
   { q: "Do I need to know how to code?", a: "No. The setup wizard builds your custom script automatically. You copy and paste it into one place and click run. The whole process takes about 5 minutes." },
   { q: "What if the agent makes a mistake?", a: "The agent never permanently deletes anything. Trashed emails stay in your trash for 30 days so you can always recover them. And if it's unsure about something, it asks you first rather than guessing." },
@@ -150,7 +150,7 @@ export function Landing() {
 
       <nav className="ib-nav" aria-label="Main">
         <div className="nav-inner">
-          <a className="nav-logo" href="#top">InboxAI.</a>
+          <a className="nav-logo" href="#top">Heruso AI.</a>
           <ul className="nav-links">
             {navLinks.map((l) => (
               <li key={l.href}><a href={l.href}>{l.label}</a></li>
@@ -346,10 +346,10 @@ export function Landing() {
       <footer>
         <div className="footer-inner">
           <p className="footer-text">
-            InboxAI — Gmail AI automation · Keller, TX<br />
+            Heruso AI — Gmail AI automation · Keller, TX<br />
             Questions? <a href="mailto:inboxaidfw@gmail.com">inboxaidfw@gmail.com</a><br />
             <a href={MANAGE_SUBSCRIPTION_HREF}>Manage subscription</a> · <Link to="/privacy">Privacy Policy</Link> · <Link to="/terms">Terms of Service</Link><br />
-            Copyright © 2026 InboxAI. All rights reserved.
+            Copyright © 2026 Heruso AI. All rights reserved.
           </p>
         </div>
       </footer>

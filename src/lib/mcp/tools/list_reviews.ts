@@ -21,7 +21,7 @@ function supabaseForUser(ctx: ToolContext) {
 export default defineTool({
   name: "list_reviews",
   title: "List customer reviews",
-  description: "Return customer reviews for the InboxAI Gmail agent product, newest first.",
+  description: "Return customer reviews for the Heruso AI Gmail agent product, newest first.",
   inputSchema: {
     limit: z.number().int().min(1).max(100).optional()
       .describe("Maximum number of reviews to return (default 20, max 100)."),

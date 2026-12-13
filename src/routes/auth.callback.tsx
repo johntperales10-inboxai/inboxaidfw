@@ -6,8 +6,8 @@ export const Route = createFileRoute("/auth/callback")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Signing you in — InboxAI" },
-      { name: "description", content: "Completing your Google sign in for InboxAI." },
+      { title: "Signing you in — Heruso AI" },
+      { name: "description", content: "Completing your Google sign in for Heruso AI." },
       { name: "robots", content: "noindex" },
     ],
   }),

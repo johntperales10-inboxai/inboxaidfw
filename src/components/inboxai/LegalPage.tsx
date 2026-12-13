@@ -9,7 +9,7 @@ export function LegalPage({ title, updated, children }: { title: string; updated
     <main className="min-h-screen bg-background text-foreground px-6 py-20">
       <article className="max-w-3xl mx-auto">
         <Link to="/" className="text-xs text-muted-foreground underline underline-offset-4 hover:text-primary">
-          ← Back to InboxAI
+          ← Back to Heruso AI
         </Link>
         <h1 className="mt-6 text-4xl font-bold tracking-tight">{title}</h1>
         <p className="mt-2 text-sm text-muted-foreground">Last updated {updated}</p>

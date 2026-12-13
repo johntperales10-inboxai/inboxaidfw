@@ -5,8 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/signin")({
   head: () => ({
     meta: [
-      { title: "Sign in — InboxAI" },
-      { name: "description", content: "Sign in with Google to set up your InboxAI agent." },
+      { title: "Sign in — Heruso AI" },
+      { name: "description", content: "Sign in with Google to set up your Heruso AI agent." },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -59,7 +59,7 @@ function SignInPage() {
         <div className="rounded-3xl border border-border bg-card/80 backdrop-blur p-8 shadow-2xl">
           <h1 className="text-2xl font-bold tracking-tight text-center">Set up your agent</h1>
           <p className="mt-3 text-center text-sm text-muted-foreground leading-relaxed">
-            Sign in with the Google account you want your InboxAI agent to manage.
+            Sign in with the Google account you want your Heruso AI agent to manage.
           </p>
 
           <button

@@ -6,7 +6,7 @@ const sectionLinks = [
   { label: "Home", href: "/#top" },
   { label: "How It Works", href: "/#how-it-works" },
   { label: "Reviews", href: "/#reviews" },
-  { label: "Buy InboxAI", href: "/#pricing" },
+  { label: "Buy Heruso AI", href: "/#pricing" },
 ];
 
 export function NavMenu() {
@@ -79,7 +79,7 @@ export function NavMenu() {
               onClick={() => setOpen(false)}
               className="block px-3 py-2.5 rounded-lg text-sm font-medium text-primary hover:bg-primary/10 transition-colors"
             >
-              InboxAI Premium
+              Heruso AI Premium
             </Link>
           </nav>
         </div>

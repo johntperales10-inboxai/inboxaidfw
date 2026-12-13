@@ -9,7 +9,7 @@
 
 function doGet() {
   return HtmlService.createHtmlOutput(DASHBOARD_HTML)
-    .setTitle("InboxAI — Priority Inbox")
+    .setTitle("Heruso AI — Priority Inbox")
     .addMetaTag("viewport", "width=device-width, initial-scale=1");
 }
 
@@ -18,7 +18,7 @@ function requirePremium_() {
   if (typeof licenseStatus_ !== "function") return;
   const l = licenseStatus_();
   if (!l.active || l.tier !== "premium") {
-    throw new Error("Your InboxAI Premium subscription isn't active. Renew at https://inboxaidfw.com/premium");
+    throw new Error("Your Heruso AI Premium subscription isn't active. Renew at https://inboxaidfw.com/premium");
   }
 }
 

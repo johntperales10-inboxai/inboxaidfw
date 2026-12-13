@@ -7,10 +7,10 @@ const projectRef = import.meta.env.VITE_SUPABASE_PROJECT_ID ?? "project-ref-unse
 
 export default defineMcp({
   name: "inboxai-mcp",
-  title: "InboxAI",
+  title: "Heruso AI",
   version: "0.1.0",
   instructions:
-    "Tools for the InboxAI Gmail agent product. Use `list_reviews` to read customer reviews, `submit_review` to post a new review, and `generate_agent_script` to build a ready-to-paste Google Apps Script for the Gmail agent.",
+    "Tools for the Heruso AI Gmail agent product. Use `list_reviews` to read customer reviews, `submit_review` to post a new review, and `generate_agent_script` to build a ready-to-paste Google Apps Script for the Gmail agent.",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated",

@@ -47,9 +47,9 @@ export const Route = createFileRoute("/premium")({
   }),
   head: () => ({
     meta: [
-      { title: "InboxAI Premium — Your inbox on full autopilot" },
-      { name: "description", content: "Upgrade to InboxAI Premium for the Priority Dashboard, AI importance scoring, deadline detection and real person detection. $9.99 a month, cancel anytime." },
-      { property: "og:title", content: "InboxAI Premium — Your inbox on full autopilot" },
+      { title: "Heruso AI Premium — Your inbox on full autopilot" },
+      { name: "description", content: "Upgrade to Heruso AI Premium for the Priority Dashboard, AI importance scoring, deadline detection and real person detection. $9.99 a month, cancel anytime." },
+      { property: "og:title", content: "Heruso AI Premium — Your inbox on full autopilot" },
       { property: "og:description", content: "The Priority Dashboard shows you exactly what matters, while the background agent handles the rest. $9.99 a month." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -66,20 +66,20 @@ function PremiumPage() {
     ? "Opening checkout…"
     : appliedCode
       ? "Continue to checkout with code →"
-      : "Get InboxAI Premium — $9.99/mo";
+      : "Get Heruso AI Premium — $9.99/mo";
 
   return (
     <main className="min-h-screen bg-background text-foreground px-6 py-20">
       <div className="max-w-5xl mx-auto">
         {upgrade === "required" && (
           <div className="mb-10 px-5 py-4 rounded-2xl bg-primary/10 border border-primary/40 text-sm text-primary text-center">
-            This feature is included in InboxAI Premium. Upgrade to access your Priority Dashboard.
+            This feature is included in Heruso AI Premium. Upgrade to access your Priority Dashboard.
           </div>
         )}
 
         <div className="flex justify-center">
           <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-primary/40 bg-primary/10 text-xs text-primary">
-            {PREMIUM_ON_SALE ? "New — InboxAI Premium" : "Coming soon — InboxAI Premium"}
+            {PREMIUM_ON_SALE ? "New — Heruso AI Premium" : "Coming soon — Heruso AI Premium"}
           </span>
         </div>
 

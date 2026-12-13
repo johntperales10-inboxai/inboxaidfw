@@ -33,7 +33,7 @@ export const startCheckout = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }): Promise<CheckoutResult> => {
     if (data.tier === "premium" && !PREMIUM_ON_SALE) {
-      return { url: null, error: "InboxAI Premium is coming soon." };
+      return { url: null, error: "Heruso AI Premium is coming soon." };
     }
     const key = process.env.STRIPE_SECRET_KEY;
     const price =

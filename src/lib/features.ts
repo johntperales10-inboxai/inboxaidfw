@@ -7,4 +7,4 @@ export const PREMIUM_ON_SALE = true;
 // switch plans. Public by design. Empty = fall back to emailing support.
 export const BILLING_PORTAL_URL = "https://billing.stripe.com/p/login/bJe6oHfVTfIyek85BoejK00";
 export const MANAGE_SUBSCRIPTION_HREF =
-  BILLING_PORTAL_URL || "mailto:inboxaidfw@gmail.com?subject=Manage%20my%20InboxAI%20subscription";
+  BILLING_PORTAL_URL || "mailto:inboxaidfw@gmail.com?subject=Manage%20my%20Heruso AI%20subscription";

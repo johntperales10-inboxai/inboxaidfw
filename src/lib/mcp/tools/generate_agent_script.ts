@@ -6,7 +6,7 @@ export default defineTool({
   name: "generate_agent_script",
   title: "Generate Gmail agent script",
   description:
-    "Generate a ready-to-paste Google Apps Script for the InboxAI Gmail agent, customized with the caller's Gemini API key and preferences.",
+    "Generate a ready-to-paste Google Apps Script for the Heruso AI Gmail agent, customized with the caller's Gemini API key and preferences.",
   inputSchema: {
     geminiApiKey: z
       .string()

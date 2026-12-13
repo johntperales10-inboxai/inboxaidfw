@@ -96,7 +96,7 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
             const { error } = await supabaseAdmin
               .from("purchases")
               .update({
-                raw: { ...raw, tier, product_name: tier === "premium" ? "InboxAI Premium" : "InboxAI Basic" },
+                raw: { ...raw, tier, product_name: tier === "premium" ? "Heruso AI Premium" : "Heruso AI Basic" },
               })
               .eq("email", row.email);
             if (error) {
@@ -159,7 +159,7 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
             order_id: session.id,
             raw: {
               tier,
-              product_name: tier === "premium" ? "InboxAI Premium" : "InboxAI Basic",
+              product_name: tier === "premium" ? "Heruso AI Premium" : "Heruso AI Basic",
               amount_total: session.amount_total,
               currency: session.currency,
               // Lets a later charge.refunded event find this purchase

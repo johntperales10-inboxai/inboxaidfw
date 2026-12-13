@@ -13,13 +13,13 @@
     "server": {
       "name": "inboxai-mcp",
       "version": "0.1.0",
-      "title": "InboxAI"
+      "title": "Heruso AI"
     },
     "tools": [
       {
         "name": "list_reviews",
         "title": "List customer reviews",
-        "description": "Return customer reviews for the InboxAI Gmail agent product, newest first.",
+        "description": "Return customer reviews for the Heruso AI Gmail agent product, newest first.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -42,7 +42,7 @@
       {
         "name": "submit_review",
         "title": "Submit a review",
-        "description": "Post a new customer review for the InboxAI Gmail agent product.",
+        "description": "Post a new customer review for the Heruso AI Gmail agent product.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -82,7 +82,7 @@
       {
         "name": "generate_agent_script",
         "title": "Generate Gmail agent script",
-        "description": "Generate a ready-to-paste Google Apps Script for the InboxAI Gmail agent, customized with the caller's Gemini API key and preferences.",
+        "description": "Generate a ready-to-paste Google Apps Script for the Heruso AI Gmail agent, customized with the caller's Gemini API key and preferences.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,

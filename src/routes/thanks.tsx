@@ -12,7 +12,7 @@ export const Route = createFileRoute("/thanks")({
   }),
   head: () => ({
     meta: [
-      { title: "Thanks for subscribing to InboxAI" },
+      { title: "Thanks for subscribing to Heruso AI" },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -36,7 +36,7 @@ function ThanksPage() {
   }, [session_id, summarize]);
 
   const s = summary === "loading" ? null : summary;
-  const tierName = s?.tier === "premium" ? "InboxAI Premium" : "InboxAI";
+  const tierName = s?.tier === "premium" ? "Heruso AI Premium" : "Heruso AI";
 
   return (
     <main className="min-h-screen bg-background text-foreground flex items-center justify-center px-6 py-20">

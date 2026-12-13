@@ -21,7 +21,7 @@ function supabaseForUser(ctx: ToolContext) {
 export default defineTool({
   name: "submit_review",
   title: "Submit a review",
-  description: "Post a new customer review for the InboxAI Gmail agent product.",
+  description: "Post a new customer review for the Heruso AI Gmail agent product.",
   inputSchema: {
     first_name: z.string().trim().min(1).max(50).describe("Reviewer's first name."),
     rating: z.number().int().min(1).max(5).describe("Star rating, 1 to 5."),

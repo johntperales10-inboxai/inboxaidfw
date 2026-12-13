@@ -48,7 +48,7 @@ function licenseStatus_() {
       if (j.tier) tier = j.tier;
       props.setProperties({ licenseStatus: status, licenseTier: tier, licenseCheckedAt: String(Date.now()) });
       if (was === "active" && status !== "active") {
-        try { GmailApp.sendEmail(SETTINGS.notificationEmail, "Your InboxAI subscription has ended", "Your InboxAI subscription is no longer active, so your Gmail agent has paused.\\n\\nTo turn it back on, subscribe again at https://inboxaidfw.com/#pricing with the same email. The agent picks it up within a day, no need to change your script.\\n\\nQuestions? Email inboxaidfw@gmail.com"); } catch (e) {}
+        try { GmailApp.sendEmail(SETTINGS.notificationEmail, "Your Heruso AI subscription has ended", "Your Heruso AI subscription is no longer active, so your Gmail agent has paused.\\n\\nTo turn it back on, subscribe again at https://inboxaidfw.com/#pricing with the same email. The agent picks it up within a day, no need to change your script.\\n\\nQuestions? Email inboxaidfw@gmail.com"); } catch (e) {}
       }
     }
   } catch (e) {}
@@ -322,7 +322,7 @@ function isAgentMail_(senderEmail, subject) {
 }
 
 function runAgent() {
-  if (typeof licenseStatus_ === "function" && !licenseStatus_().active) { Logger.log("InboxAI subscription inactive: agent paused."); return; }
+  if (typeof licenseStatus_ === "function" && !licenseStatus_().active) { Logger.log("Heruso AI subscription inactive: agent paused."); return; }
   PropertiesService.getScriptProperties().setProperty("lastRunAt", new Date().toISOString());
   checkForReplies();
   const flagged = [], actioned = [], handled = [];

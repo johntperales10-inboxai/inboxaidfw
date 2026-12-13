@@ -13,9 +13,9 @@ import { checkMyPurchase, checkMyPremium, getMyLicense } from "@/lib/purchases.f
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "InboxAI — Your Gmail inbox, managed by AI" },
+      { title: "Heruso AI — Your Gmail inbox, managed by AI" },
       { name: "description", content: "A personal AI agent that lives inside your own Google account. Stars important emails, deletes spam, and unsubscribes you from forgotten newsletters." },
-      { property: "og:title", content: "InboxAI — Your Gmail inbox, managed by AI" },
+      { property: "og:title", content: "Heruso AI — Your Gmail inbox, managed by AI" },
       { property: "og:description", content: "A personal AI agent that lives inside your own Google account. Stars important emails, deletes spam, and unsubscribes you from forgotten newsletters." },
     ],
     links: [{ rel: "stylesheet", href: landingCss }],
@@ -76,7 +76,7 @@ function Index() {
 
   const handleBuild = (s: AgentSettings): string | void => {
     if (purchase !== "verified") {
-      return "We could not find an active InboxAI subscription. Please make sure you signed in with the Google account for the email you used at checkout. If you need help, email inboxaidfw@gmail.com";
+      return "We could not find an active Heruso AI subscription. Please make sure you signed in with the Google account for the email you used at checkout. If you need help, email inboxaidfw@gmail.com";
     }
     setScript(generateScript(s, { premium: isPremium, license }));
     setStage(3);
@@ -103,7 +103,7 @@ function Index() {
           <h1 className="text-2xl font-bold tracking-tight">No active subscription found</h1>
           <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
             You're signed in as <span className="font-medium text-foreground">{user.email}</span>, but no
-            active InboxAI subscription is on file for this email. If your subscription ended, subscribe again
+            active Heruso AI subscription is on file for this email. If your subscription ended, subscribe again
             with this same email to pick up where you left off. If you already subscribed, contact support.
           </p>
           <div className="mt-8 flex flex-col gap-3">

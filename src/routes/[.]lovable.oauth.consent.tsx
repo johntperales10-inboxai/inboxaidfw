@@ -77,11 +77,11 @@ function Consent() {
     <main className="min-h-screen bg-background text-foreground flex items-center justify-center px-6 py-20">
       <div className="w-full max-w-md rounded-3xl border border-border bg-card/80 backdrop-blur p-8 shadow-2xl">
         <h1 className="text-xl font-bold tracking-tight text-center">
-          Connect {clientName} to InboxAI
+          Connect {clientName} to Heruso AI
         </h1>
         <p className="mt-3 text-center text-sm text-muted-foreground leading-relaxed">
-          {clientName} will be able to call InboxAI's tools while you are signed in.
-          This does not bypass InboxAI's permissions or backend policies.
+          {clientName} will be able to call Heruso AI's tools while you are signed in.
+          This does not bypass Heruso AI's permissions or backend policies.
         </p>
         {error && <p role="alert" className="mt-4 text-center text-xs text-destructive">{error}</p>}
         <div className="mt-8 flex flex-col gap-3">
