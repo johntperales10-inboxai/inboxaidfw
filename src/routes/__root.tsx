@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { NavMenu } from "../components/inboxai/NavMenu";
+import { RelocatedNotice } from "../components/inboxai/RelocatedNotice";
 
 function NotFoundComponent() {
   return (
@@ -131,6 +132,7 @@ function RootComponent() {
       <NavMenu />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <RelocatedNotice />
     </QueryClientProvider>
   );
 }
