@@ -10,6 +10,9 @@ export function RelocatedNotice() {
 
   useEffect(() => {
     if (!isOldHost(window.location.hostname)) return;
+    // Let AI-assistant connection approvals and sign-in returns finish on the old domain.
+    const path = window.location.pathname;
+    if (path.startsWith("/.lovable/") || path.startsWith("/auth/")) return;
     setShow(true);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
