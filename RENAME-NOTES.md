@@ -9,9 +9,12 @@ customers' saved dashboard links) and the PDF file name `public/inboxai-setup-gu
 ## Domains
 - Main address: **https://www.herusoai.com** (bought 2026-12-13 at Squarespace; DNS: A @ → Vercel,
   CNAME www → Vercel). Both `herusoai.com` and `www.herusoai.com` are on the Vercel project.
-- `src/lib/domain-redirect.ts` (called first in `src/server.ts`) sends page visits on
-  `inboxaidfw.com`, `www.inboxaidfw.com` and bare `herusoai.com` to `https://www.herusoai.com`
-  with a 308.
+- `src/lib/domain-redirect.ts` (called first in `src/server.ts`) sends page visits on bare
+  `herusoai.com` to `https://www.herusoai.com` with a 308.
+- The old domain (`inboxaidfw.com`, `www.inboxaidfw.com`) is not redirected: it shows the site
+  behind a "we have moved" notice that cannot be closed (`src/components/inboxai/RelocatedNotice.tsx`).
+- DNS moved to Vercel nameservers (ns1/ns2.vercel-dns.com) on 2026-12-13; the Google Search
+  Console TXT record lives there too.
 - **Never redirect `/api/` on the old domain.** Scripts installed before the rename call
   `https://www.inboxaidfw.com/api/public/license` once a day, and older Stripe webhooks may post
   there. The uptime check (`.github/scripts/health-check.mjs`) tests that the old `/api/` still answers.
