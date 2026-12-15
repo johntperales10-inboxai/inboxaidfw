@@ -220,10 +220,13 @@ function applyRuleAction(action, thread, msg, senderEmail, actioned, ruleId) {
 }
 
 // Remembered senders. Capped so it never outgrows Apps Script's storage; the oldest are dropped first.
+// Answers you give by reply are kept as learned rules, not here. Older versions also stored them here,
+// which made "ONCE" permanent and kept a rule working after FORGET, so those leftovers are skipped.
 const MAX_MEMORY = 800;
+const REPLY_MEMORY = /^(Trashed by reply|Starred by reply|Unsubscribed by reply|Ignored by user)$/;
 const Memory = {
   _cache: null,
-  load() { if (!this._cache) { const m = loadBig_("agentMemory", {}); this._cache = (m && typeof m === "object" && !Array.isArray(m)) ? m : {}; } return this._cache; },
+  load() { if (!this._cache) { const m = loadBig_("agentMemory", {}); this._cache = (m && typeof m === "object" && !Array.isArray(m)) ? m : {}; Object.keys(this._cache).forEach(k => { if (REPLY_MEMORY.test((this._cache[k] || {}).reason || "")) delete this._cache[k]; }); } return this._cache; },
   save(memory) {
     const keys = Object.keys(memory);
     if (keys.length > MAX_MEMORY) {
@@ -421,7 +424,7 @@ function sweepIgnoredNewsletters_(actioned) {
     const msg = candidates[email];
     const subject = msg.getSubject() || "";
     if (isAgentMail_(email, subject) || isTrustedSender(email) || isRealPerson(email, subject, "")) continue;
-    const rule = Rules.match(email, "");
+    const rule = Rules.match(email, classifyRequestType(subject, ""));
     if (rule && (rule.action === "STAR" || rule.action === "IGNORE")) continue;
     const mem = Memory.recall(email);
     if (mem && mem.action === "STAR") continue;
@@ -607,7 +610,9 @@ function checkForReplies() {
       if (from !== me && from !== String(SETTINGS.notificationEmail || "").toLowerCase()) continue;
       const batch = (msg.getSubject() || "").match(/\\[(B[0-9A-Z]+)\\]/);
       if (!batch) continue;
+      // Saved right away, so a crash further down can't run the same commands again every hour
       done.push(msg.getId());
+      props.setProperty("processedReplies", JSON.stringify(done.slice(-200)));
       try { msg.markRead(); } catch (e) {}
       // Only read what you typed — the quoted flag email contains example commands like "TRASH 1" and "FORGET ALL"
       const body = stripQuotedReply(msg.getPlainBody()).toUpperCase();
@@ -628,10 +633,10 @@ function checkForReplies() {
           const emailThread = GmailApp.getThreadById(flagged.threadId);
           if (!emailThread) { results.push("⚠️ Email " + cmd.number + " could not be found"); continue; }
           switch (cmd.action) {
-            case "TRASH": emailThread.moveToTrash(); Memory.remember(flagged.senderEmail, "TRASH", "Trashed by reply"); results.push("🗑️ Trashed email " + cmd.number); break;
-            case "STAR": emailThread.getMessages().forEach(m => m.star()); Memory.remember(flagged.senderEmail, "STAR", "Starred by reply"); results.push("⭐ Starred email " + cmd.number); break;
-            case "UNSUB": { const r = unsubscribe_(emailThread.getMessages().slice(-1)[0]); if (r) { emailThread.moveToTrash(); Memory.remember(flagged.senderEmail, "UNSUB", "Unsubscribed by reply"); results.push(r === "done" ? "📧 Unsubscribed from email " + cmd.number : "📧 Opened the unsubscribe link for email " + cmd.number + " and trashed it (the sender may ask you to confirm on their page)"); } else { results.push("⚠️ Could not unsubscribe from email " + cmd.number + " (open it and use its unsubscribe link)"); } break; }
-            case "IGNORE": Memory.remember(flagged.senderEmail, "FLAG", "Ignored by user"); results.push("✋ Ignored email " + cmd.number); break;
+            case "TRASH": emailThread.moveToTrash(); results.push("🗑️ Trashed email " + cmd.number); break;
+            case "STAR": emailThread.getMessages().forEach(m => m.star()); results.push("⭐ Starred email " + cmd.number); break;
+            case "UNSUB": { const r = unsubscribe_(emailThread.getMessages().slice(-1)[0]); if (r) { emailThread.moveToTrash(); results.push(r === "done" ? "📧 Unsubscribed from email " + cmd.number : "📧 Opened the unsubscribe link for email " + cmd.number + " and trashed it (the sender may ask you to confirm on their page)"); } else { results.push("⚠️ Could not unsubscribe from email " + cmd.number + " (open it and use its unsubscribe link)"); } break; }
+            case "IGNORE": results.push("✋ Ignored email " + cmd.number); break;
           }
           const learned = learnRuleFromAnswer(flagged, cmd);
           if (learned) results.push("   📘 Learned rule " + learned.rule_id + ": " + learned.pattern_type + " \\"" + learned.pattern_value + "\\" → " + learned.action + " (I won't ask again)");
@@ -640,7 +645,6 @@ function checkForReplies() {
       GmailApp.sendEmail(SETTINGS.notificationEmail, "Gmail Agent: commands processed", "Your agent processed your reply:\\n\\n" + results.join("\\n") + "\\n\\n— Your Gmail AI Agent");
     }
   }
-  props.setProperty("processedReplies", JSON.stringify(done.slice(-200)));
 }
 
 // Cut a reply down to the part you typed, dropping the quoted email underneath

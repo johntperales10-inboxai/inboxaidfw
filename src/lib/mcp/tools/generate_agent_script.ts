@@ -1,12 +1,14 @@
+import { createClient } from "@supabase/supabase-js";
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { generateScript } from "@/lib/generateScript";
+import { rawIsPremium } from "@/lib/tier";
 
 export default defineTool({
   name: "generate_agent_script",
   title: "Generate Gmail agent script",
   description:
-    "Generate a ready-to-paste Google Apps Script for the Heruso AI Gmail agent, customized with the caller's Gemini API key and preferences.",
+    "Generate a ready-to-paste Google Apps Script for the Heruso AI Gmail agent, customized with the caller's Gemini API key and preferences. Needs an active Heruso AI subscription.",
   inputSchema: {
     geminiApiKey: z
       .string()
@@ -46,6 +48,23 @@ export default defineTool({
     if (!ctx.isAuthenticated()) {
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     }
+    // Same rule as the website: only subscribers get a script, and it carries their license key
+    const fail = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true });
+    const email = ctx.getUserEmail()?.toLowerCase();
+    if (!email) return fail("Your sign-in has no email address, so your subscription can't be checked.");
+    const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
+    });
+    const { data: purchase, error } = await supabase.from("purchases").select("raw").eq("email", email).maybeSingle();
+    if (error) {
+      console.error("generate_agent_script purchase check failed", error);
+      return fail("Your subscription couldn't be checked right now. Please try again in a minute.");
+    }
+    if (!purchase) return fail(`No active subscription found for ${email}. Subscribe at https://www.herusoai.com/#pricing`);
+    const { licenseKeyFor } = await import("@/lib/license.server");
+    const key = licenseKeyFor(email);
+
     const script = generateScript({
       geminiApiKey: input.geminiApiKey,
       trustedSenders: input.trustedSenders ?? [],
@@ -54,7 +73,7 @@ export default defineTool({
       deleteSpam: input.deleteSpam ?? true,
       notificationFrequency: input.notificationFrequency ?? "action-only",
       notificationEmail: input.notificationEmail,
-    });
+    }, { premium: rawIsPremium(purchase.raw), license: key ? { email, key } : null });
 
     return {
       content: [{ type: "text", text: script }],

@@ -1,4 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
+import type { Json } from "@/integrations/supabase/types";
+import {
+  addPurchase,
+  listPurchases,
+  packPurchases,
+  removePurchase,
+  switchTier,
+  type Purchase,
+  type PurchaseKey,
+} from "@/lib/purchase-merge";
 
 // Stripe signs each webhook: header "t=<unix>,v1=<hex hmac>" over `${t}.${rawBody}`.
 async function verifyStripeSignature(rawBody: string, header: string, secret: string) {
@@ -41,6 +51,28 @@ const ENDED = new Set(["canceled", "unpaid", "incomplete_expired"]);
 
 type Charge = { payment_intent: string | null; amount: number; amount_refunded: number; refunded: boolean };
 
+// Applies a change to every customer row holding this subscription or payment. The row is
+// deleted only when no other purchase is left on it. Throws so Stripe retries on a database error.
+async function changePurchases(key: PurchaseKey, id: string, change: (list: Purchase[]) => Purchase[]) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const columns = "email, source, order_id, raw";
+  const main = await supabaseAdmin.from("purchases").select(columns).eq(`raw->>${key}`, id);
+  if (main.error) throw main.error;
+  const extra = await supabaseAdmin
+    .from("purchases")
+    .select(columns)
+    .contains("raw", { others: [{ raw: { [key]: id } }] });
+  if (extra.error) throw extra.error;
+  const rows = new Map([...main.data, ...extra.data].map((r) => [r.email, r]));
+  for (const row of rows.values()) {
+    const next = packPurchases(change(listPurchases(row)));
+    const { error } = next
+      ? await supabaseAdmin.from("purchases").update({ ...next, raw: next.raw as Json }).eq("email", row.email)
+      : await supabaseAdmin.from("purchases").delete().eq("email", row.email);
+    if (error) throw error;
+  }
+}
+
 export const Route = createFileRoute("/api/public/stripe-webhook")({
   server: {
     handlers: {
@@ -59,14 +91,10 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
         // Subscription ended or changed plan (customer portal or failed payments)
         if (event.type === "customer.subscription.deleted" || event.type === "customer.subscription.updated") {
           const sub = event.data.object as unknown as Subscription;
-          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           if (event.type === "customer.subscription.deleted" || ENDED.has(sub.status)) {
-            const { error } = await supabaseAdmin
-              .from("purchases")
-              .delete()
-              .eq("source", "stripe")
-              .eq("raw->>subscription_id", sub.id);
-            if (error) {
+            try {
+              await changePurchases("subscription_id", sub.id, (list) => removePurchase(list, "subscription_id", sub.id));
+            } catch (error) {
               console.error("stripe subscription revoke failed", error);
               return new Response("Server error", { status: 500 });
             }
@@ -81,28 +109,11 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
                 ? "basic"
                 : null;
           if (!tier) return new Response("ignored");
-          const { data: rows, error: readError } = await supabaseAdmin
-            .from("purchases")
-            .select("email, raw")
-            .eq("source", "stripe")
-            .eq("raw->>subscription_id", sub.id);
-          if (readError) {
-            console.error("stripe subscription lookup failed", readError);
+          try {
+            await changePurchases("subscription_id", sub.id, (list) => switchTier(list, sub.id, tier));
+          } catch (error) {
+            console.error("stripe plan switch failed", error);
             return new Response("Server error", { status: 500 });
-          }
-          for (const row of rows ?? []) {
-            const raw = (row.raw ?? {}) as Record<string, unknown>;
-            if (raw.tier === tier) continue;
-            const { error } = await supabaseAdmin
-              .from("purchases")
-              .update({
-                raw: { ...raw, tier, product_name: tier === "premium" ? "Heruso AI Premium" : "Heruso AI Basic" },
-              })
-              .eq("email", row.email);
-            if (error) {
-              console.error("stripe plan switch failed", error);
-              return new Response("Server error", { status: 500 });
-            }
           }
           return new Response("ok");
         }
@@ -112,13 +123,12 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
         if (event.type === "charge.refunded") {
           const charge = event.data.object as unknown as Charge;
           if (!charge.refunded || !charge.payment_intent) return new Response("ignored");
-          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { error } = await supabaseAdmin
-            .from("purchases")
-            .delete()
-            .eq("source", "stripe")
-            .eq("raw->>payment_intent", charge.payment_intent);
-          if (error) {
+          const paymentIntent = charge.payment_intent;
+          try {
+            await changePurchases("payment_intent", paymentIntent, (list) =>
+              removePurchase(list, "payment_intent", paymentIntent),
+            );
+          } catch (error) {
             console.error("stripe refund revoke failed", error);
             return new Response("Server error", { status: 500 });
           }
@@ -142,36 +152,36 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-        // One row per email: never let a later Basic purchase overwrite Premium
-        if (tier === "basic") {
-          const { data: existing } = await supabaseAdmin
-            .from("purchases")
-            .select("email")
-            .eq("email", email)
-            .maybeSingle();
-          if (existing) return new Response("ok");
+        // One row per email: an earlier purchase is kept alongside this one
+        const { data: existing, error: readError } = await supabaseAdmin
+          .from("purchases")
+          .select("source, order_id, raw")
+          .eq("email", email)
+          .maybeSingle();
+        if (readError) {
+          console.error("stripe purchase lookup failed", readError);
+          return new Response("Server error", { status: 500 });
         }
-
-        const { error } = await supabaseAdmin.from("purchases").upsert(
-          {
-            email,
-            source: "stripe",
-            order_id: session.id,
-            raw: {
-              tier,
-              product_name: tier === "premium" ? "Heruso AI Premium" : "Heruso AI Basic",
-              amount_total: session.amount_total,
-              currency: session.currency,
-              // Lets a later charge.refunded event find this purchase
-              payment_intent: session.payment_intent ?? null,
-              // Lets subscription events find (and revoke) this purchase
-              subscription_id: session.subscription ?? null,
-              customer_id: session.customer ?? null,
-              billing: session.subscription ? "monthly" : "one-time",
-            },
+        const bought: Purchase = {
+          source: "stripe",
+          order_id: session.id,
+          raw: {
+            tier,
+            product_name: tier === "premium" ? "Heruso AI Premium" : "Heruso AI Basic",
+            amount_total: session.amount_total,
+            currency: session.currency,
+            // Lets a later charge.refunded event find this purchase
+            payment_intent: session.payment_intent ?? null,
+            // Lets subscription events find (and revoke) this purchase
+            subscription_id: session.subscription ?? null,
+            customer_id: session.customer ?? null,
+            billing: session.subscription ? "monthly" : "one-time",
           },
-          { onConflict: "email" },
-        );
+        };
+        const row = packPurchases(addPurchase(existing ? listPurchases(existing) : [], bought)) ?? bought;
+        const { error } = await supabaseAdmin
+          .from("purchases")
+          .upsert({ email, ...row, raw: row.raw as Json }, { onConflict: "email" });
         if (error) {
           console.error("stripe purchase upsert failed", error);
           // Non-2xx makes Stripe retry later
