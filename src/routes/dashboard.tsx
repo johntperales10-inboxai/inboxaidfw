@@ -32,7 +32,7 @@ function readSaved() {
 function DashboardPage() {
   const navigate = useNavigate();
   const checkPremium = useServerFn(checkMyPremium);
-  const [gate, setGate] = useState<"checking" | "ok">("checking");
+  const [gate, setGate] = useState<"checking" | "ok" | "error">("checking");
   const [saved, setSaved] = useState("");
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +57,8 @@ function DashboardPage() {
         setDraft(s);
         setGate("ok");
       } catch {
-        if (!cancelled) void navigate({ to: "/premium", search: { upgrade: "required" } });
+        // Couldn't check: don't tell a paying customer to upgrade
+        if (!cancelled) setGate("error");
       }
     })();
     return () => {
@@ -84,6 +85,23 @@ function DashboardPage() {
     return (
       <main className="min-h-screen bg-background text-foreground flex items-center justify-center">
         <p className="text-sm text-muted-foreground">Checking your Premium access…</p>
+      </main>
+    );
+  }
+
+  if (gate === "error") {
+    return (
+      <main className="min-h-screen bg-background text-foreground flex items-center justify-center px-6">
+        <div className="max-w-md text-center">
+          <p>We couldn't check your Premium access right now. Your subscription isn't affected.</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-6 px-6 py-3 rounded-xl bg-primary text-primary-foreground text-sm font-medium"
+          >
+            Try again
+          </button>
+        </div>
       </main>
     );
   }

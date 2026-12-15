@@ -142,16 +142,15 @@ function useOrbCanvas() {
 export function Landing() {
   const canvasRef = useOrbCanvas();
   const [menuOpen, setMenuOpen] = useState(false);
-  const basic = useCheckout("basic");
-  const premium = useCheckout("premium");
-  // One code field drives both buy buttons; the basic hook owns its state
-  const code = basic.appliedCode;
-  const codeError = basic.codeError ?? premium.codeError;
+  // One checkout and one code field behind both buy buttons
+  const checkout = useCheckout("basic");
+  const { appliedCode: code, codeError } = checkout;
+  const busy = !!checkout.busy;
 
-  const buyBasic = () => void basic.buy(code);
-  const buyPremium = () => void premium.buy(code);
-  const basicLabel = basic.busy ? "Opening checkout…" : "Subscribe — $4.99/mo";
-  const premiumLabel = premium.busy ? "Opening checkout…" : "Get Premium — $9.99/mo";
+  const buyBasic = () => void checkout.buy("basic");
+  const buyPremium = () => void checkout.buy("premium");
+  const basicLabel = checkout.busy === "basic" ? "Opening checkout…" : "Subscribe — $4.99/mo";
+  const premiumLabel = checkout.busy === "premium" ? "Opening checkout…" : "Get Premium — $9.99/mo";
 
   return (
     <div className="ib-landing">
@@ -203,7 +202,7 @@ export function Landing() {
         </p>
         <p className="hero-tagline">From $4.99 a month · Cancel anytime</p>
         <div className="cta-row">
-          <button type="button" className="btn-pill" onClick={buyBasic} disabled={basic.busy}>{basicLabel}</button>
+          <button type="button" className="btn-pill" onClick={buyBasic} disabled={busy}>{basicLabel}</button>
           <Link className="btn-link" to="/signin">Sign in to set up</Link>
         </div>
 
@@ -280,7 +279,7 @@ export function Landing() {
               <ul className="pricing-features">
                 {basicFeatures.map((f) => <li key={f}>{f}</li>)}
               </ul>
-              <button type="button" className="btn-pill-outline" onClick={buyBasic} disabled={basic.busy}>{basicLabel}</button>
+              <button type="button" className="btn-pill-outline" onClick={buyBasic} disabled={busy}>{basicLabel}</button>
               <p className="pricing-note">Billed monthly. Cancel anytime.</p>
             </div>
             <div className="pricing-card pricing-premium">
@@ -292,10 +291,12 @@ export function Landing() {
               </ul>
               {PREMIUM_ON_SALE ? (
                 <>
-                  <button type="button" className="btn-pill-dark" onClick={buyPremium} disabled={premium.busy}>{premiumLabel}</button>
+                  <button type="button" className="btn-pill-dark" onClick={buyPremium} disabled={busy}>{premiumLabel}</button>
                   <p className="pricing-note">
                     Billed monthly. Cancel anytime. ·{" "}
                     <Link to="/premium" search={{ upgrade: undefined }}>See all Premium features ›</Link>
+                    <br />
+                    Already on Basic? <a href={MANAGE_SUBSCRIPTION_HREF}>Switch your plan</a> instead, so you aren't billed for both.
                   </p>
                 </>
               ) : (
@@ -316,18 +317,18 @@ export function Landing() {
               <input
                 id="ib-code"
                 type="text"
-                value={basic.discountCode}
-                onChange={(e) => basic.onCodeChange(e.target.value)}
+                value={checkout.discountCode}
+                onChange={(e) => checkout.onCodeChange(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
-                    basic.applyCode();
+                    checkout.applyCode();
                   }
                 }}
                 placeholder="Enter code"
                 autoComplete="off"
               />
-              <button type="button" onClick={basic.applyCode}>Apply</button>
+              <button type="button" onClick={checkout.applyCode}>Apply</button>
             </div>
             {code && !codeError && <p className="code-ok">✓ Code {code} will be applied at checkout.</p>}
             {codeError && <p className="code-err">{codeError}</p>}

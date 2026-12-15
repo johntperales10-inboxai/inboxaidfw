@@ -6,16 +6,19 @@ interface Props {
   onBack: () => void;
   onSubmit: (s: AgentSettings) => string | void;
   userEmail?: string | null;
+  initial?: AgentSettings | null;
 }
 
-export function StageForm({ onBack, onSubmit, userEmail }: Props) {
-  const [geminiApiKey, setGeminiApiKey] = useState("");
-  const [senders, setSenders] = useState<string[]>([""]);
-  const [trustedDomains, setTrustedDomains] = useState<string[]>([""]);
-  const [days, setDays] = useState(60);
-  const [deleteSpam, setDeleteSpam] = useState(true);
-  const [notificationEmail, setNotificationEmail] = useState(userEmail ?? "");
-  const [notificationFrequency, setNotificationFrequency] = useState<NotificationFrequency>("daily");
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function StageForm({ onBack, onSubmit, userEmail, initial }: Props) {
+  const [geminiApiKey, setGeminiApiKey] = useState(initial?.geminiApiKey ?? "");
+  const [senders, setSenders] = useState<string[]>(initial?.trustedSenders ?? [""]);
+  const [trustedDomains, setTrustedDomains] = useState<string[]>(initial?.trustedDomains?.length ? initial.trustedDomains : [""]);
+  const [days, setDays] = useState(initial?.unsubscribeAfterDays ?? 60);
+  const [deleteSpam, setDeleteSpam] = useState(initial?.deleteSpam ?? true);
+  const [notificationEmail, setNotificationEmail] = useState(initial ? (initial.notificationEmail ?? "") : (userEmail ?? ""));
+  const [notificationFrequency, setNotificationFrequency] = useState<NotificationFrequency>(initial?.notificationFrequency ?? "daily");
   const [error, setError] = useState("");
 
   const updateSender = (i: number, v: string) => {
@@ -36,12 +39,23 @@ export function StageForm({ onBack, onSubmit, userEmail }: Props) {
       setError("Please add at least one trusted sender email.");
       return;
     }
-    const invalid = cleaned.find((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+    const invalid = cleaned.find((e) => !EMAIL.test(e));
     if (invalid) {
       setError(`"${invalid}" doesn't look like a valid email.`);
       return;
     }
     const domains = trustedDomains.map((d) => d.trim()).filter(Boolean);
+    // A full address or a web link here would never match any email
+    const badDomain = domains.find((d) => !/^@?[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(d));
+    if (badDomain) {
+      setError(`"${badDomain}" doesn't look like an email ending. Use something like @mycompany.com.`);
+      return;
+    }
+    // Alerts to a mistyped address would just disappear
+    if (notificationEmail.trim() && !EMAIL.test(notificationEmail.trim())) {
+      setError(`The notification email "${notificationEmail.trim()}" doesn't look like a valid email.`);
+      return;
+    }
     setError("");
     const result = onSubmit({
       geminiApiKey: geminiApiKey.trim() || undefined,

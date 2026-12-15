@@ -7,7 +7,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { useCheckout } from "@/lib/useCheckout";
-import { PREMIUM_ON_SALE } from "@/lib/features";
+import { MANAGE_SUBSCRIPTION_HREF, PREMIUM_ON_SALE } from "@/lib/features";
 
 
 
@@ -52,7 +52,7 @@ export const Route = createFileRoute("/premium")({
       { property: "og:title", content: "Heruso AI Premium — Your inbox on full autopilot" },
       { property: "og:description", content: "The Priority Dashboard shows you exactly what matters, while the background agent handles the rest. $9.99 a month." },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: PremiumPage,
@@ -144,13 +144,18 @@ function PremiumPage() {
           <button
             type="button"
             onClick={() => void buy()}
-            disabled={busy}
+            disabled={!!busy}
             className="inline-flex items-center justify-center px-8 py-4 rounded-xl bg-primary text-primary-foreground font-semibold text-base hover:opacity-90 transition-all hover:scale-[1.02] shadow-lg shadow-primary/30 disabled:opacity-70"
           >
             {buyLabel}
           </button>
           <p className="mt-3 text-center text-xs text-muted-foreground max-w-md">
             Billed monthly. Cancel anytime. Includes everything in Basic plus the Priority Dashboard.
+          </p>
+          <p className="mt-2 text-center text-xs text-muted-foreground max-w-md">
+            Already on Basic? Don't subscribe twice:{" "}
+            <a href={MANAGE_SUBSCRIPTION_HREF} className="text-primary underline underline-offset-4">switch your plan</a>{" "}
+            instead, so you aren't billed for both. Then build your new script on the setup page.
           </p>
 
           {/* Discount code */}

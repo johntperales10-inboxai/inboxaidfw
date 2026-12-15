@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { startCheckout, type Tier } from "@/lib/checkout.functions";
 import { PREMIUM_ON_SALE } from "@/lib/features";
@@ -11,7 +11,17 @@ export function useCheckout(tier: Tier) {
   const [discountCode, setDiscountCode] = useState("");
   const [appliedCode, setAppliedCode] = useState<string | null>(null);
   const [codeError, setCodeError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<Tier | false>(false);
+
+  // Browsers can bring this page back exactly as it was left when someone presses Back
+  // from Stripe, with the button still stuck on "Opening checkout…"
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setBusy(false);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
 
   const applyCode = () => {
     const code = discountCode.replace(/\s/g, "").toUpperCase();
@@ -25,15 +35,15 @@ export function useCheckout(tier: Tier) {
     setCodeError(null);
   };
 
-  // codeOverride lets one shared code field drive several buy buttons
-  const buy = async (codeOverride?: string | null) => {
+  // plan lets one shared code field drive several buy buttons
+  const buy = async (plan: Tier = tier) => {
     if (busy) return;
-    if (tier === "premium" && !PREMIUM_ON_SALE) return;
-    const code = codeOverride !== undefined ? codeOverride : appliedCode;
-    setBusy(true);
+    if (plan === "premium" && !PREMIUM_ON_SALE) return;
+    const code = appliedCode;
+    setBusy(plan);
     setCodeError(null);
     try {
-      const r = await start({ data: { tier, code: code ?? undefined } });
+      const r = await start({ data: { tier: plan, code: code ?? undefined } });
       if (r.url) {
         window.location.href = r.url;
         return;
@@ -50,6 +60,8 @@ export function useCheckout(tier: Tier) {
   const onCodeChange = (value: string) => {
     setDiscountCode(value);
     if (codeError) setCodeError(null);
+    // Editing the box drops the old code, so it can be removed or replaced
+    setAppliedCode(null);
   };
 
   return { discountCode, onCodeChange, appliedCode, codeError, applyCode, buy, busy };

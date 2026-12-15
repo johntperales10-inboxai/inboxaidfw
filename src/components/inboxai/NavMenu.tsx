@@ -5,7 +5,7 @@ import { ThemeToggle } from "./ThemeToggle";
 
 const sectionLinks = [
   { label: "Home", href: "/#top" },
-  { label: "How It Works", href: "/#how-it-works" },
+  { label: "How It Works", href: "/#setup" },
   { label: "Reviews", href: "/#reviews" },
   { label: "Buy Heruso AI", href: "/#pricing" },
 ];

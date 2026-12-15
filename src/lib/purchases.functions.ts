@@ -15,8 +15,9 @@ export const checkMyPurchase = createServerFn({ method: "GET" })
       .eq("email", email)
       .maybeSingle();
     if (error) {
+      // "Couldn't check" must not look like "hasn't paid", or customers are told to buy again
       console.error("checkMyPurchase error", error);
-      return { hasPurchase: false, email };
+      throw new Error("Purchase lookup failed");
     }
     return { hasPurchase: !!data, email };
   });
@@ -36,7 +37,7 @@ export async function isPremiumUser(context: AuthContext): Promise<{ isPremium: 
     .eq("email", email);
   if (error) {
     console.error("checkMyPremium error", error);
-    return { isPremium: false, email };
+    throw new Error("Premium lookup failed");
   }
   const isPremium = (data ?? []).some((row) => rawIsPremium(row.raw));
   return { isPremium, email };
@@ -53,7 +54,11 @@ export const getMyLicense = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<{ email: string; key: string } | null> => {
     const email = (context.claims?.email as string | undefined)?.toLowerCase() ?? null;
     if (!email) return null;
-    const { data } = await context.supabase.from("purchases").select("email").eq("email", email).maybeSingle();
+    const { data, error } = await context.supabase.from("purchases").select("email").eq("email", email).maybeSingle();
+    if (error) {
+      console.error("getMyLicense error", error);
+      throw new Error("License lookup failed");
+    }
     if (!data) return null;
     const { licenseKeyFor } = await import("@/lib/license.server");
     const key = licenseKeyFor(email);
