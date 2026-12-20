@@ -23,7 +23,7 @@ async function get(url, init) {
   }
 }
 
-for (const path of ["/", "/thanks", "/signin", "/dashboard", "/premium", "/privacy", "/terms", "/inboxai-setup-guide.pdf"]) {
+for (const path of ["/", "/thanks", "/signin", "/dashboard", "/premium", "/privacy", "/terms", "/refunds", "/cookies", "/accessibility", "/contact", "/inboxai-setup-guide.pdf"]) {
   try {
     const { res, ms } = await get(SITE + path);
     check(`page ${path}`, res.status === 200 && ms < 10000, `${res.status} in ${ms}ms`);

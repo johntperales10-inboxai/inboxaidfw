@@ -5,4 +5,8 @@
   <url><loc>https://www.herusoai.com/signin</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://www.herusoai.com/privacy</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
   <url><loc>https://www.herusoai.com/terms</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://www.herusoai.com/refunds</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://www.herusoai.com/cookies</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
+  <url><loc>https://www.herusoai.com/accessibility</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
+  <url><loc>https://www.herusoai.com/contact</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
 </urlset>
