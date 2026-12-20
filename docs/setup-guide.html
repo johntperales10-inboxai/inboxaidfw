@@ -69,18 +69,20 @@
   <h2>Step 1: Sign in and fill out the form</h2>
   <ol class="steps">
     <li>After you pay, you'll see a <strong>“You're all set!”</strong> page. Click <strong>Sign in to set up →</strong> and choose your Google account. <span class="muted">(Closed the page? Just go to herusoai.com and sign in.)</span></li>
-    <li><strong>Get your free AI key.</strong> Click <strong>Get my free Gemini key →</strong>. On Google AI Studio: sign in with Google → <strong>Get API Key</strong> → <strong>Create API key</strong> → copy it. Come back and paste it in the box (it starts with <code>AIzaSy</code>).</li>
-    <li><strong>Star whole organizations</strong> (optional): add domains like <code>@yourschool.org</code> or <code>@company.com</code>. Every email from them gets starred.</li>
-    <li><strong>Who do you always want to hear from?</strong> Add at least one email address you trust, like a teacher, boss or family member. Their emails always get starred.</li>
+    <li><strong>Get your free AI key.</strong> Click <strong>Get my free Gemini key →</strong>. On Google AI Studio: sign in with Google → <strong>Get API Key</strong> → <strong>Create API key</strong> → copy it. Come back and paste it in the box (it starts with <code>AIzaSy</code>).
+      <span class="muted">Your agent sends each email's sender, subject and a short preview to Google's Gemini AI with this key. On Google's free tier, Google may use that content to improve its products and human reviewers may read it; with billing turned on for the key's Google Cloud project, Google says it doesn't. Gemini keys are only for people 18 or older. In the EU, UK or Switzerland, use a key with billing on.</span></li>
+    <li><strong>Star whole organizations</strong> (optional): add domains like <code>@company.com</code> or <code>@university.edu</code>. Every email from them gets starred.</li>
+    <li><strong>Who do you always want to hear from?</strong> Add at least one email address you trust, like a coworker, boss or family member. Their emails always get starred.</li>
     <li><strong>Newsletter cleanup:</strong> choose how long a newsletter can go unopened before Heruso AI unsubscribes you.</li>
     <li><strong>Auto-delete spam:</strong> turn it on to move everything in your spam folder to the trash every hour.</li>
     <li><strong>Notification email and preference:</strong> where Heruso AI should write to you, and how often:
       <ul>
-        <li><strong>Only when action needed</strong> (recommended): it only writes when it finds something it isn't sure about.</li>
-        <li><strong>Daily summary</strong>: one message a day with everything it did.</li>
+        <li><strong>Only when action needed</strong>: it only writes when it finds something it isn't sure about.</li>
+        <li><strong>Daily summary</strong> (recommended): one message a day with everything it did.</li>
         <li><strong>Every run</strong>: a message every hour (not recommended).</li>
       </ul>
     </li>
+    <li><strong>Tick the “I understand” box</strong>: the agent acts on its own, AI can make mistakes (trashed emails can be restored for 30 days), and email previews go to Google's Gemini AI.</li>
   </ol>
   <div class="card tip"><strong>Keep your AI key private.</strong> It's baked into your personal script, so don't share your script with anyone.</div>
 </section>
@@ -95,7 +97,7 @@
     <li>Change the dropdown to <code>setupTrigger</code> and press <strong>▶ Run</strong>. <strong>Your agent is now live</strong> and runs every hour by itself. You'll get a “Gmail Agent active!” email.</li>
   </ol>
   <div class="card warn">
-    <strong>“Google hasn't verified this app”?</strong> Because the script is yours and runs only in your account, Google may show this warning the first time. Click <strong>Advanced</strong>, then <strong>Go to … (unsafe)</strong>, then <strong>Allow</strong>. The script only runs in your own account, and nobody else sees your email.
+    <strong>“Google hasn't verified this app”?</strong> Because the script is yours and runs only in your account, Google may show this warning the first time. Click <strong>Advanced</strong>, then <strong>Go to … (unsafe)</strong>, then <strong>Allow</strong>. The script only runs in your own account, and Heruso AI never receives your email.
   </div>
 
   <h2 style="margin-top:20px">After setup: answering your agent</h2>
@@ -166,6 +168,6 @@
     <h3 style="margin-top:0">Need help?</h3>
     <p>Email <strong>herusoaidfw@gmail.com</strong> and include the email you subscribed with. You can always restart setup at <strong>herusoai.com → Sign in to set up</strong>.</p>
   </div>
-  <div class="foot">Heruso AI · herusoai.com · Your agent runs entirely inside your own Google account. You can revoke its access at any time from your Google account settings.</div>
+  <div class="foot">Heruso AI · herusoai.com · Your agent runs inside your own Google account. You can revoke its access at any time from your Google account settings. Not affiliated with or endorsed by Google. Terms, Privacy and Refund Policy: herusoai.com/terms, /privacy, /refunds.</div>
 </section>
 </body></html>
