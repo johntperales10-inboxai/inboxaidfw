@@ -3,6 +3,7 @@ import { HerusoLogo } from "./HerusoLogo";
 import { ThemeToggle } from "./ThemeToggle";
 import { THEME_EVENT } from "@/lib/theme";
 import { Link } from "@tanstack/react-router";
+import { FooterFacts } from "./SiteFooter";
 import { Reviews } from "./Reviews";
 import { useCheckout } from "@/lib/useCheckout";
 import { MANAGE_SUBSCRIPTION_HREF, PREMIUM_ON_SALE } from "@/lib/features";
@@ -16,16 +17,16 @@ const navLinks = [
 const inboxRows = [
   { starred: true, sender: "Mom", subject: "Don't forget dinner Sunday — we're having...", badge: "star", label: "Trusted" },
   { starred: true, sender: "Coach Rivera", subject: "Practice schedule update for next week", badge: "star", label: "Trusted" },
-  { starred: false, sender: "LinkedIn", subject: "You have 14 new connection requests waiting...", badge: "news", label: "Newsletter" },
+  { starred: false, sender: "Weekly Deals", subject: "This week's top picks, just for you...", badge: "news", label: "Newsletter" },
   { starred: false, sender: "no-reply@promo", subject: "LAST CHANCE 80% off everything ends at...", badge: "spam", label: "Spam" },
   { starred: true, sender: "Jake", subject: "Hey are you coming to the game Friday night?", badge: "star", label: "Trusted" },
 ];
 
 const tiles = [
-  { tone: "tile-dark", eyebrow: "Stars important emails", title: ["The people who matter", "always rise to the top."], body: "Tell the AI who you trust. It learns your network and makes sure every email from a real person in your life gets starred and stays visible." },
-  { tone: "tile-white", eyebrow: "Clears spam automatically", title: ["Spam gone", "every hour. On the dot."], body: "AI reads and categorizes every incoming email. Anything it identifies as spam disappears — quietly, automatically, every 60 minutes. You never see it." },
-  { tone: "tile-black", eyebrow: "Unsubscribes for you", title: ["Newsletters you forgot", "you signed up for."], body: "The ones piling up from three years ago. The brand you bought from once. The AI finds them and unsubscribes — no action required from you." },
-  { tone: "tile-light", eyebrow: "Email alerts when unsure", title: ["It asks when", "it needs you."], body: "When the AI finds something it can't confidently categorize, it emails you directly. You decide. It learns. Gets smarter every time." },
+  { tone: "tile-dark", eyebrow: "Stars important emails", title: ["The people who matter", "rise to the top."], body: "Tell it who you trust, and their emails are always starred. It also looks for other emails written by real people, not companies, and stars those too." },
+  { tone: "tile-white", eyebrow: "Clears spam automatically", title: ["Spam cleared", "every hour."], body: "Every hour, AI sorts your new unread email and your spam folder is emptied. Junk goes to the trash, where you can still get it back for 30 days." },
+  { tone: "tile-black", eyebrow: "Unsubscribes for you", title: ["Newsletters you forgot", "you signed up for."], body: "The ones piling up from three years ago. The brand you bought from once. It finds lists you never open and unsubscribes for you. A few senders ask you to confirm on their own page." },
+  { tone: "tile-light", eyebrow: "Email alerts when unsure", title: ["It asks when", "it needs you."], body: "When the AI finds something it isn't sure about, it emails you. You decide with a one-word reply, and it remembers your answer for next time." },
 ];
 
 const problems = [
@@ -35,18 +36,18 @@ const problems = [
 ];
 
 const steps = [
-  { n: "01", title: "Tell it who matters", body: "Add the names and email addresses of people you actually care about. Family, friends, teachers, teammates." },
+  { n: "01", title: "Tell it who matters", body: "Add the names and email addresses of people you actually care about. Family, friends, coworkers, teammates." },
   { n: "02", title: "Set your preferences", body: "Choose how often you want alerts, what kind of emails to clear automatically, and how aggressive the spam filter runs." },
-  { n: "03", title: "It runs itself", body: "From here, the AI handles everything. Checks hourly, stars what matters, clears the rest. No further input needed." },
+  { n: "03", title: "It runs itself", body: "From here, it checks every hour, stars what matters, clears the rest, and emails you when it isn't sure." },
 ];
 
 const basicFeatures = [
-  "AI reads and categorizes every email",
+  "AI sorts your new unread email every hour",
   "Stars emails from people you trust",
   "Clears spam every hour",
   "Unsubscribes from forgotten newsletters",
   "Email alerts when it needs your input",
-  "Runs inside your Google account — private",
+  "Runs inside your own Google account",
   "Step by step setup guide included",
 ];
 
@@ -61,11 +62,12 @@ const premiumFeatures = [
 ];
 
 const faqs = [
-  { q: "Doesn't Google already do this?", a: "Gmail has basic filters you set up manually — you write the rules, you maintain them, and they never learn. Heruso AI reads and understands every email, makes decisions automatically, gets smarter from your answers, and runs itself every hour. Gmail gives you a filing cabinet. Heruso AI gives you a personal assistant." },
-  { q: "Is my email safe?", a: "Yes. The agent runs entirely inside your own Google account — nobody else ever sees your emails. You can revoke access any time from your Google account settings." },
-  { q: "Do I need to know how to code?", a: "No. The setup wizard builds your custom script automatically. You copy and paste it into one place and click run. The whole process takes about 5 minutes." },
-  { q: "What if the agent makes a mistake?", a: "The agent never permanently deletes anything. Trashed emails stay in your trash for 30 days so you can always recover them. And if it's unsure about something, it asks you first rather than guessing." },
-  { q: "What happens after I pay?", a: "Come back to this page and click “Sign in to set up” using the same Google account you subscribed with. You'll fill out a short form, copy your custom script, and follow the steps. Most people are up and running in under 10 minutes." },
+  { q: "How is this different from Gmail's own tools?", a: "Gmail's custom filters are rules you write and keep up to date yourself. Heruso AI uses AI to decide what to star, trash or unsubscribe from, emails you when it isn't sure, remembers your answers as rules, and runs on its own every hour. Heruso AI is not made by or affiliated with Google." },
+  { q: "Who can see my email?", a: "Heruso AI never receives your emails: the agent runs inside your own Google account. To sort them, it sends each email's sender, subject and a short preview to Google's Gemini AI using a key you create. On Google's free tier, Google may use that content to improve its products and human reviewers may read it. Turning on billing for your key stops Google from using it that way. See our Privacy Policy for details. You can remove the agent's access anytime from your Google account settings." },
+  { q: "Do I need to know how to code?", a: "No. The setup wizard builds your custom script automatically. You copy and paste it into one place and click run. Setup usually takes a few minutes." },
+  { q: "What if the agent makes a mistake?", a: "AI can get things wrong, so the agent never permanently deletes anything. Trashed emails stay in your trash for 30 days so you can get them back. Emails from people on your trusted list are never trashed, and when it isn't sure about an email it leaves it alone and asks you." },
+  { q: "Who can use Heruso AI?", a: "Anyone 18 or older with a Gmail or Google account. Google's Gemini API, which the agent uses, also requires users to be 18 or older." },
+  { q: "What happens after I pay?", a: "Come back to this page and click “Sign in to set up” using the same Google account you subscribed with. You'll fill out a short form, copy your custom script, and follow the steps." },
   { q: "How do I cancel?", a: "Click Manage subscription at the bottom of this page and sign in with your checkout email. You can cancel or switch plans anytime, and your agent keeps working until the end of the month you already paid for. After that it pauses on its own." },
   { q: "Can I stop it whenever I want?", a: "Yes. You can pause it instantly by running one function, or fully remove all access from your Google account settings." },
 ];
@@ -81,13 +83,14 @@ const orbs = [
   { bx: 0.1, by: 0.82, r: 0.44, rgb: [0, 180, 255], dark: [88, 88, 88], fx: 0.38, fy: 0.7, px: 1.8, py: 4.4, pr: 1.2, pp: 1.8 },
 ];
 
-function useOrbCanvas() {
+function useOrbCanvas(paused: boolean) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Still when the device asks for less motion, or when the visitor pauses it
+    const reduceMotion = paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
 
     const resize = () => {
@@ -135,20 +138,32 @@ function useOrbCanvas() {
       window.removeEventListener("resize", onResize);
       window.removeEventListener(THEME_EVENT, onTheme);
     };
-  }, []);
+  }, [paused]);
   return ref;
 }
 
 export function Landing() {
-  const canvasRef = useOrbCanvas();
+  const [paused, setPaused] = useState(false);
+  const canvasRef = useOrbCanvas(paused);
   const [menuOpen, setMenuOpen] = useState(false);
   // One checkout and one code field behind both buy buttons
   const checkout = useCheckout("basic");
   const { appliedCode: code, codeError } = checkout;
   const busy = !!checkout.busy;
 
-  const buyBasic = () => void checkout.buy("basic");
-  const buyPremium = () => void checkout.buy("premium");
+  const agreeRef = useRef<HTMLInputElement>(null);
+  // Both buy buttons need the agreement box ticked; if it isn't, take the visitor to it
+  const buy = (plan: "basic" | "premium") => {
+    if (!checkout.agreed) {
+      checkout.showAgreeError();
+      document.getElementById("ib-agree-box")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      agreeRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    void checkout.buy(plan);
+  };
+  const buyBasic = () => buy("basic");
+  const buyPremium = () => buy("premium");
   const basicLabel = checkout.busy === "basic" ? "Opening checkout…" : "Subscribe — $4.99/mo";
   const premiumLabel = checkout.busy === "premium" ? "Opening checkout…" : "Get Premium — $9.99/mo";
 
@@ -191,16 +206,17 @@ export function Landing() {
         )}
       </nav>
 
+      <main>
       <section className="hero" id="top">
         <HerusoLogo size={76} className="hero-logo" />
         <p className="eyebrow">No coding required · Runs inside your Google account</p>
         <h1 className="hero-headline">Your Gmail inbox,<br />managed by AI.</h1>
         <p className="hero-sub">
           A personal AI agent that lives inside your own Google account. It stars emails from people you care about,
-          deletes spam, unsubscribes from newsletters you've forgotten about, and emails you when it finds something
+          clears spam, unsubscribes from newsletters you've forgotten about, and emails you when it finds something
           it's not sure about.
         </p>
-        <p className="hero-tagline">From $4.99 a month · Cancel anytime</p>
+        <p className="hero-tagline">From $4.99 a month, renews monthly · Cancel anytime · 18+</p>
         <div className="cta-row">
           <button type="button" className="btn-pill" onClick={buyBasic} disabled={busy}>{basicLabel}</button>
           <Link className="btn-link" to="/signin">Sign in to set up</Link>
@@ -232,7 +248,7 @@ export function Landing() {
             <p className="tile-eyebrow">{t.eyebrow}</p>
             <h2 className="tile-headline">{t.title[0]}<br />{t.title[1]}</h2>
             <p className="tile-body">{t.body}</p>
-            <div className="tile-links"><a href="#setup">Learn more</a></div>
+            <div className="tile-links"><a href="#setup">See how setup works</a></div>
           </div>
         </section>
       ))}
@@ -280,7 +296,7 @@ export function Landing() {
                 {basicFeatures.map((f) => <li key={f}>{f}</li>)}
               </ul>
               <button type="button" className="btn-pill-outline" onClick={buyBasic} disabled={busy}>{basicLabel}</button>
-              <p className="pricing-note">Billed monthly. Cancel anytime.</p>
+              <p className="pricing-note">Renews every month at $4.99 until you cancel. Cancel anytime.</p>
             </div>
             <div className="pricing-card pricing-premium">
               <p className="pricing-label">Premium{!PREMIUM_ON_SALE && " · Coming soon"}</p>
@@ -293,7 +309,7 @@ export function Landing() {
                 <>
                   <button type="button" className="btn-pill-dark" onClick={buyPremium} disabled={busy}>{premiumLabel}</button>
                   <p className="pricing-note">
-                    Billed monthly. Cancel anytime. ·{" "}
+                    Renews every month at $9.99 until you cancel. Cancel anytime. ·{" "}
                     <Link to="/premium" search={{ upgrade: undefined }}>See all Premium features ›</Link>
                     <br />
                     Already on Basic? <a href={MANAGE_SUBSCRIPTION_HREF}>Switch your plan</a> instead, so you aren't billed for both.
@@ -309,6 +325,25 @@ export function Landing() {
                 </>
               )}
             </div>
+          </div>
+
+          <div className="agree-box" id="ib-agree-box">
+            <label htmlFor="ib-agree">
+              <input
+                ref={agreeRef}
+                id="ib-agree"
+                type="checkbox"
+                checked={checkout.agreed}
+                onChange={(e) => checkout.setAgreed(e.target.checked)}
+                aria-describedby={checkout.agreeError ? "ib-agree-err" : undefined}
+              />
+              <span>
+                I'm 18 or older and I agree to the <Link to="/terms">Terms of Service</Link>,{" "}
+                <Link to="/privacy">Privacy Policy</Link> and <Link to="/refunds">Refund Policy</Link>. I understand my
+                plan renews automatically every month at its price until I cancel.
+              </span>
+            </label>
+            {checkout.agreeError && <p id="ib-agree-err" className="code-err" role="alert">{checkout.agreeError}</p>}
           </div>
 
           <div className="code-box">
@@ -331,7 +366,7 @@ export function Landing() {
               <button type="button" onClick={checkout.applyCode}>Apply</button>
             </div>
             {code && !codeError && <p className="code-ok">✓ Code {code} will be applied at checkout.</p>}
-            {codeError && <p className="code-err">{codeError}</p>}
+            {codeError && <p className="code-err" role="alert">{codeError}</p>}
           </div>
         </div>
       </section>
@@ -355,14 +390,16 @@ export function Landing() {
         <Reviews />
       </div>
 
+      </main>
+
       <footer>
         <div className="footer-inner">
           <p className="footer-text">
-            Heruso AI — Gmail AI automation · Keller, TX<br />
-            Questions? <a href="mailto:herusoaidfw@gmail.com">herusoaidfw@gmail.com</a><br />
-            <a href={MANAGE_SUBSCRIPTION_HREF}>Manage subscription</a> · <Link to="/privacy">Privacy Policy</Link> · <Link to="/terms">Terms of Service</Link><br />
-            Copyright © 2026 Heruso AI. All rights reserved.
+            <FooterFacts />
           </p>
+          <button type="button" className="footer-pause" aria-pressed={paused} onClick={() => setPaused((p) => !p)}>
+            {paused ? "Play background animation" : "Pause background animation"}
+          </button>
         </div>
       </footer>
     </div>
