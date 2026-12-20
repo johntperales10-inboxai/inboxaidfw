@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { PREMIUM_ON_SALE } from "@/lib/features";
+import { TERMS_VERSION } from "@/lib/business";
 
 export type Tier = "basic" | "premium";
 
@@ -25,13 +26,17 @@ async function stripe(path: string, key: string, init?: { method?: string; body?
 
 // Returns a Stripe Checkout URL, or an error to show when Stripe isn't configured.
 export const startCheckout = createServerFn({ method: "POST" })
-  .inputValidator((input: { tier: Tier; code?: string }) => {
+  .inputValidator((input: { tier: Tier; code?: string; agreed?: boolean }) => {
     if (input.tier !== "basic" && input.tier !== "premium") throw new Error("Invalid tier");
     const code = input.code?.trim().toUpperCase() || undefined;
     if (code && !/^[A-Z0-9_-]{2,64}$/.test(code)) throw new Error("Invalid code");
-    return { tier: input.tier, code };
+    return { tier: input.tier, code, agreed: input.agreed === true };
   })
   .handler(async ({ data }): Promise<CheckoutResult> => {
+    // The checkbox (18+, Terms, Privacy, Refunds, automatic monthly renewal) must be ticked first
+    if (!data.agreed) {
+      return { url: null, error: "Please tick the box to confirm you're 18 or older and agree to the terms before checking out." };
+    }
     if (data.tier === "premium" && !PREMIUM_ON_SALE) {
       return { url: null, error: "Heruso AI Premium is coming soon." };
     }
@@ -50,12 +55,16 @@ export const startCheckout = createServerFn({ method: "POST" })
       "line_items[0][quantity]": "1",
       "metadata[tier]": data.tier,
       "subscription_data[metadata][tier]": data.tier,
+      // A record, kept in Stripe, of which terms the buyer agreed to and when
+      "metadata[terms_version]": TERMS_VERSION,
+      "metadata[terms_agreed_at]": new Date().toISOString(),
+      "subscription_data[metadata][terms_version]": TERMS_VERSION,
       // Access is unlocked by email: /thanks shows which email to sign in with.
       // Stripe fills in {CHECKOUT_SESSION_ID} itself.
       success_url: `${origin}/thanks?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: data.tier === "premium" ? `${origin}/premium` : `${origin}/#pricing`,
       "custom_text[submit][message]":
-        "Use the email of the Google account you'll sign in with. That's how we unlock your setup.",
+        "Your plan renews automatically every month at this price until you cancel. Cancel anytime from Manage subscription at the bottom of herusoai.com. Use the email of the Google account you'll sign in with. That's how we unlock your setup.",
     });
 
     if (data.code) {

@@ -12,6 +12,15 @@ export function useCheckout(tier: Tier) {
   const [appliedCode, setAppliedCode] = useState<string | null>(null);
   const [codeError, setCodeError] = useState<string | null>(null);
   const [busy, setBusy] = useState<Tier | false>(false);
+  // The buyer must tick the agreement box (18+, Terms, Privacy, Refunds, monthly renewal) before checkout
+  const [agreed, setAgreedState] = useState(false);
+  const [agreeError, setAgreeError] = useState<string | null>(null);
+  const setAgreed = (v: boolean) => {
+    setAgreedState(v);
+    if (v) setAgreeError(null);
+  };
+  const showAgreeError = () =>
+    setAgreeError("Please tick the box to confirm you're 18 or older and agree to the terms before checking out.");
 
   // Browsers can bring this page back exactly as it was left when someone presses Back
   // from Stripe, with the button still stuck on "Opening checkout…"
@@ -39,11 +48,15 @@ export function useCheckout(tier: Tier) {
   const buy = async (plan: Tier = tier) => {
     if (busy) return;
     if (plan === "premium" && !PREMIUM_ON_SALE) return;
+    if (!agreed) {
+      showAgreeError();
+      return;
+    }
     const code = appliedCode;
     setBusy(plan);
     setCodeError(null);
     try {
-      const r = await start({ data: { tier: plan, code: code ?? undefined } });
+      const r = await start({ data: { tier: plan, code: code ?? undefined, agreed: true } });
       if (r.url) {
         window.location.href = r.url;
         return;
@@ -64,5 +77,17 @@ export function useCheckout(tier: Tier) {
     setAppliedCode(null);
   };
 
-  return { discountCode, onCodeChange, appliedCode, codeError, applyCode, buy, busy };
+  return {
+    discountCode,
+    onCodeChange,
+    appliedCode,
+    codeError,
+    applyCode,
+    buy,
+    busy,
+    agreed,
+    setAgreed,
+    agreeError,
+    showAgreeError,
+  };
 }

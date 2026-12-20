@@ -22,11 +22,11 @@ const basic = [
 const premium = [
   "Everything in Basic",
   "Priority Dashboard with AI scores",
-  "Private by design — the dashboard runs inside your own Google account, so your email never leaves it",
+  "Private by design: the dashboard runs inside your own Google account, so Heruso AI never receives your email (short previews go to Google's Gemini AI for scoring)",
   "Dynamic importance scoring 0 to 100 for every email",
   "Emails organized into 6 intelligent sections",
   "Explainable AI — see exactly why each email was scored",
-  "Real person detection — never miss a human email",
+  "Real person detection, so emails from people stand out",
   "Deadline detection — scores increase as deadlines approach",
   "Background agent runs automatically every hour",
   "$9.99 a month, cancel anytime",
@@ -60,7 +60,7 @@ export const Route = createFileRoute("/premium")({
 
 function PremiumPage() {
   const { upgrade } = useSearch({ from: "/premium" });
-  const { discountCode, onCodeChange, appliedCode, codeError, applyCode, buy, busy } =
+  const { discountCode, onCodeChange, appliedCode, codeError, applyCode, buy, busy, agreed, setAgreed, agreeError } =
     useCheckout("premium");
   const buyLabel = busy
     ? "Opening checkout…"
@@ -87,9 +87,8 @@ function PremiumPage() {
           Your inbox on full autopilot
         </h1>
         <p className="mt-6 text-center text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-          The background agent handles everything automatically. The Priority Dashboard shows you
-          exactly what matters. Together they give you complete control over your inbox without ever
-          having to think about it.
+          The background agent sorts your inbox every hour. The Priority Dashboard ranks your unread
+          email by importance so you can see what to handle first.
         </p>
 
         {/* Comparison */}
@@ -141,6 +140,28 @@ function PremiumPage() {
           </div>
         ) : (
         <div className="mt-14 flex flex-col items-center">
+          <label htmlFor="premium-agree" className="mb-5 flex max-w-md items-start gap-3 text-left text-sm text-foreground/90">
+            <input
+              id="premium-agree"
+              type="checkbox"
+              checked={agreed}
+              onChange={(e) => setAgreed(e.target.checked)}
+              className="mt-1 size-4 shrink-0 accent-primary"
+              aria-describedby={agreeError ? "premium-agree-err" : undefined}
+            />
+            <span>
+              I'm 18 or older and I agree to the{" "}
+              <Link to="/terms" className="text-primary underline underline-offset-4">Terms of Service</Link>,{" "}
+              <Link to="/privacy" className="text-primary underline underline-offset-4">Privacy Policy</Link> and{" "}
+              <Link to="/refunds" className="text-primary underline underline-offset-4">Refund Policy</Link>. I understand
+              my plan renews automatically every month at $9.99 until I cancel.
+            </span>
+          </label>
+          {agreeError && (
+            <p id="premium-agree-err" role="alert" className="mb-4 text-center text-xs text-red-400">
+              {agreeError}
+            </p>
+          )}
           <button
             type="button"
             onClick={() => void buy()}
@@ -150,7 +171,7 @@ function PremiumPage() {
             {buyLabel}
           </button>
           <p className="mt-3 text-center text-xs text-muted-foreground max-w-md">
-            Billed monthly. Cancel anytime. Includes everything in Basic plus the Priority Dashboard.
+            Renews every month at $9.99 until you cancel. Cancel anytime. Includes everything in Basic plus the Priority Dashboard.
           </p>
           <p className="mt-2 text-center text-xs text-muted-foreground max-w-md">
             Already on Basic? Don't subscribe twice:{" "}
@@ -192,7 +213,7 @@ function PremiumPage() {
               </p>
             )}
             {codeError && (
-              <p className="mt-3 text-xs text-red-400 text-center">
+              <p className="mt-3 text-xs text-red-400 text-center" role="alert">
                 {codeError}
               </p>
             )}
