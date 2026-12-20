@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Star } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
 interface Review {
@@ -11,8 +13,23 @@ interface Review {
 }
 
 function Stars({ value, onChange, size = 18 }: { value: number; onChange?: (n: number) => void; size?: number }) {
+  // Shown stars are one picture with a text label; the rating picker is a set of radio buttons
+  if (!onChange) {
+    return (
+      <div className="flex gap-0.5" role="img" aria-label={`${value} out of 5 stars`}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Star
+            key={n}
+            aria-hidden="true"
+            style={{ width: size, height: size }}
+            className={n <= value ? "fill-yellow-400 text-yellow-400 dark:text-white" : "text-muted-foreground/40"}
+          />
+        ))}
+      </div>
+    );
+  }
   return (
-    <div className="flex gap-0.5">
+    <div className="flex gap-0.5" role="radiogroup" aria-labelledby="review-rating-label">
       {[1, 2, 3, 4, 5].map((n) => {
         const filled = n <= value;
         const interactive = !!onChange;
@@ -20,12 +37,15 @@ function Stars({ value, onChange, size = 18 }: { value: number; onChange?: (n: n
           <button
             key={n}
             type="button"
+            role="radio"
+            aria-checked={value === n}
             disabled={!interactive}
             onClick={() => onChange?.(n)}
             className={interactive ? "cursor-pointer hover:scale-110 transition-transform" : "cursor-default"}
             aria-label={`${n} star${n > 1 ? "s" : ""}`}
           >
             <Star
+              aria-hidden="true"
               style={{ width: size, height: size }}
               className={filled ? "fill-yellow-400 text-yellow-400 dark:text-white" : "text-muted-foreground/40"}
             />
@@ -52,6 +72,8 @@ export function Reviews() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [thanks, setThanks] = useState(false);
+  // Only subscribers can post (the database checks this too), so the form needs a signed-in user
+  const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -82,6 +104,12 @@ export function Reviews() {
     };
   }, []);
 
+  useEffect(() => {
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => setUser(session?.user ?? null));
+    supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null));
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,11 +128,14 @@ export function Reviews() {
     const { data, error: insErr } = await supabase
       .from("reviews")
       .insert({ first_name: name, rating, body: text })
-      .select()
+      .select("id, first_name, rating, body, created_at")
       .single();
     setSubmitting(false);
     if (insErr || !data) {
-      setError("Couldn't save your review. Please try again.");
+      // 23505: already posted one. 42501: row-level security said no (not an active subscriber).
+      if (insErr?.code === "23505") setError("You've already posted a review. Email us if you'd like to change it.");
+      else if (insErr?.code === "42501") setError("Only active Heruso AI subscribers can post a review. Make sure you're signed in with your subscription email.");
+      else setError("Couldn't save your review. Please try again.");
       return;
     }
     setReviews((r) => [data as Review, ...r]);
@@ -118,14 +149,14 @@ export function Reviews() {
 
   return (
     <div className="mt-24">
-      <h2 className="text-center text-3xl sm:text-4xl font-bold tracking-tight">
-        What customers are saying
-      </h2>
-      <p className="mt-3 text-center text-muted-foreground">Real reviews from real people</p>
+      <h2 className="text-center text-3xl sm:text-4xl font-bold tracking-tight">Reviews</h2>
+      <p className="mt-3 text-center text-muted-foreground">
+        Only Heruso AI subscribers can post a review. We don’t pay for reviews or edit them.
+      </p>
 
       <div className="mt-10">
         {reviews.length === 0 ? (
-          <p className="text-center text-muted-foreground">No reviews yet — be the first!</p>
+          <p className="text-center text-muted-foreground">No reviews yet.</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {reviews.map((r) => (
@@ -145,16 +176,26 @@ export function Reviews() {
 
       <div className="mt-12 max-w-xl mx-auto p-6 rounded-2xl bg-card border border-border">
         <h3 className="text-xl font-semibold">Leave a review</h3>
+        {!user && (
+          <p className="mt-3 text-sm text-muted-foreground">
+            Subscribers can leave a review after{" "}
+            <Link to="/signin" className="text-primary underline underline-offset-4">signing in</Link> with their
+            subscription email.
+          </p>
+        )}
         {thanks && (
-          <div className="mt-4 px-4 py-2.5 rounded-lg bg-green-500/10 border border-green-500/30 text-green-400 text-sm">
+          <div role="status" className="mt-4 px-4 py-2.5 rounded-lg bg-green-500/10 border border-green-500/30 text-green-400 text-sm">
             Thank you for your review! It is now visible to everyone.
           </div>
         )}
+        {user && (
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
-            <label className="block text-sm mb-1.5">First name</label>
+            <label htmlFor="review-name" className="block text-sm mb-1.5">First name</label>
             <input
+              id="review-name"
               type="text"
+              autoComplete="given-name"
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
               maxLength={50}
@@ -163,12 +204,13 @@ export function Reviews() {
             />
           </div>
           <div>
-            <label className="block text-sm mb-1.5">Your rating</label>
+            <p id="review-rating-label" className="block text-sm mb-1.5">Your rating</p>
             <Stars value={rating} onChange={setRating} size={26} />
           </div>
           <div>
-            <label className="block text-sm mb-1.5">Your review</label>
+            <label htmlFor="review-body" className="block text-sm mb-1.5">Your review</label>
             <textarea
+              id="review-body"
               value={body}
               onChange={(e) => setBody(e.target.value.slice(0, MAX))}
               placeholder="Tell others about your experience..."
@@ -180,7 +222,11 @@ export function Reviews() {
               {remaining} characters left
             </p>
           </div>
-          {error && <p className="text-xs text-red-400">{error}</p>}
+          <p className="text-xs text-muted-foreground">
+            Your first name, rating and review are shown publicly. Your email is used only to confirm your subscription
+            and is never shown. If someone at Heruso AI is your friend or family, please say so in your review.
+          </p>
+          {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
           <button
             type="submit"
             disabled={submitting}
@@ -189,6 +235,7 @@ export function Reviews() {
             {submitting ? "Posting…" : "Post my review"}
           </button>
         </form>
+        )}
       </div>
     </div>
   );
