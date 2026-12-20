@@ -14,6 +14,26 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { NavMenu } from "../components/inboxai/NavMenu";
 import { RelocatedNotice } from "../components/inboxai/RelocatedNotice";
+import { SiteFooter } from "../components/inboxai/SiteFooter";
+
+// Keyboard users can jump past the menu straight to the page's main content.
+function SkipLink() {
+  return (
+    <a
+      href="#main"
+      className="skip-link"
+      onClick={(e) => {
+        const main = document.querySelector("main");
+        if (!main) return;
+        e.preventDefault();
+        main.setAttribute("tabindex", "-1");
+        main.focus();
+      }}
+    >
+      Skip to content
+    </a>
+  );
+}
 
 function NotFoundComponent() {
   return (
@@ -97,9 +117,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.ico", sizes: "32x32" },
       { rel: "icon", type: "image/svg+xml", href: "/heruso-icon.svg" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" },
       { rel: "stylesheet", href: appCss },
     ],
   }),
@@ -129,9 +146,11 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <SkipLink />
       <NavMenu />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <SiteFooter />
       <RelocatedNotice />
     </QueryClientProvider>
   );
