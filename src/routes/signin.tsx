@@ -73,8 +73,15 @@ function SignInPage() {
           </button>
 
           {signInError && (
-            <p className="mt-3 text-center text-xs text-destructive">{signInError}</p>
+            <p role="alert" className="mt-3 text-center text-xs text-destructive">{signInError}</p>
           )}
+
+          <p className="mt-6 text-center text-xs leading-relaxed text-muted-foreground">
+            By signing in you confirm you're 18 or older and agree to our{" "}
+            <Link to="/terms" className="underline underline-offset-4 hover:text-primary">Terms of Service</Link> and{" "}
+            <Link to="/privacy" className="underline underline-offset-4 hover:text-primary">Privacy Policy</Link>. We
+            receive your name, email and profile picture from Google.
+          </p>
 
           <p className="mt-6 text-center text-xs text-muted-foreground">
             Haven't purchased yet?{" "}

@@ -27,7 +27,7 @@ export const Route = createFileRoute("/api/public/gumroad-webhook")({
         const contentType = request.headers.get("content-type") ?? "";
         if (contentType.includes("application/json")) {
           const body = await request.json();
-          raw = body ?? {};
+          raw = Object.fromEntries(Object.entries(body ?? {}).map(([k, v]) => [k, String(v)]));
           email = String(body?.email ?? "").trim().toLowerCase();
           orderId = String(body?.sale_id ?? body?.order_id ?? "");
         } else {
@@ -40,6 +40,11 @@ export const Route = createFileRoute("/api/public/gumroad-webhook")({
         if (!email || !email.includes("@")) {
           return new Response("Missing email", { status: 400 });
         }
+
+        // Keep only what the site needs (which product, which sale), not Gumroad's whole payload,
+        // which also carries the buyer's IP address, location and other details
+        const KEEP = ["product_name", "product_permalink", "product_id", "variants", "sale_id", "order_number", "price", "currency", "sale_timestamp", "refunded", "recurrence"];
+        raw = Object.fromEntries(Object.entries(raw).filter(([k]) => KEEP.includes(k) || k.startsWith("variants")));
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
