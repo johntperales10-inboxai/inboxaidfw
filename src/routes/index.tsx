@@ -14,9 +14,9 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Heruso AI — Your Gmail inbox, managed by AI" },
-      { name: "description", content: "A personal AI agent that lives inside your own Google account. Stars important emails, deletes spam, and unsubscribes you from forgotten newsletters." },
+      { name: "description", content: "A personal AI agent that lives inside your own Google account. Stars important emails, clears junk, and unsubscribes you from forgotten newsletters." },
       { property: "og:title", content: "Heruso AI — Your Gmail inbox, managed by AI" },
-      { property: "og:description", content: "A personal AI agent that lives inside your own Google account. Stars important emails, deletes spam, and unsubscribes you from forgotten newsletters." },
+      { property: "og:description", content: "A personal AI agent that lives inside your own Google account. Stars important emails, clears junk, and unsubscribes you from forgotten newsletters." },
     ],
     links: [{ rel: "stylesheet", href: landingCss }],
   }),

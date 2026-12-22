@@ -32,7 +32,6 @@ export default defineTool({
       .max(365)
       .optional()
       .describe("Auto-unsubscribe from newsletters unread for this many days (default 30)."),
-    deleteSpam: z.boolean().optional().describe("If true, spam threads are moved to trash each run."),
     notificationFrequency: z
       .enum(["action-only", "daily", "every-run"])
       .optional()
@@ -70,7 +69,6 @@ export default defineTool({
       trustedSenders: input.trustedSenders ?? [],
       trustedDomains: input.trustedDomains ?? [],
       unsubscribeAfterDays: input.unsubscribeAfterDays ?? 30,
-      deleteSpam: input.deleteSpam ?? true,
       notificationFrequency: input.notificationFrequency ?? "action-only",
       notificationEmail: input.notificationEmail,
     }, { premium: rawIsPremium(purchase.raw), license: key ? { email, key } : null });

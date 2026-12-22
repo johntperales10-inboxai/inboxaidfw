@@ -8,7 +8,6 @@ export interface AgentSettings {
   trustedSenders: string[];
   trustedDomains?: string[];
   unsubscribeAfterDays: number;
-  deleteSpam: boolean;
   notificationFrequency: NotificationFrequency;
   notificationEmail?: string;
 }
@@ -96,7 +95,6 @@ const SETTINGS = {
 ${senders}
   ],
   trustedDomains: ${trustedDomainsLiteral},
-  deleteSpam: ${s.deleteSpam},
   unsubscribeAfterDays: ${s.unsubscribeAfterDays},
   notificationEmail: ${s.notificationEmail?.trim() ? `"${s.notificationEmail.trim().replace(/"/g, '\\"')}"` : "Session.getActiveUser().getEmail()"},
   notificationFrequency: "${s.notificationFrequency}",
@@ -332,7 +330,8 @@ function runAgent() {
   checkForReplies();
   const flagged = [], actioned = [], handled = [];
   processTrustedSenders(actioned);
-  if (SETTINGS.deleteSpam) clearSpam(actioned);
+  // Gmail's spam folder is left alone on purpose: Gmail sometimes puts real emails there by mistake,
+  // and it already deletes spam after 30 days
   // Starred mail is skipped in the search, and emails already sent to you are skipped below,
   // so they can't take up the slots that new mail needs
   const threads = GmailApp.search(\`is:unread -is:starred newer_than:\${SETTINGS.lookbackDays}d\`, 0, 100);
@@ -517,8 +516,6 @@ function isRealPerson(senderEmail, subject, snippet) {
   if (isPersonalDomain && !isAutomated) return true;
   return false;
 }
-
-function clearSpam(actioned) { const s = GmailApp.search("in:spam", 0, SETTINGS.batchSize); if (s.length) { GmailApp.moveThreadsToTrash(s); actioned.push(\`🗑️ Trashed \${s.length} spam threads\`); } }
 
 function sendFlagNotification(flagged, actioned, subjectPrefix) {
   // Each flag email gets its own batch id so "TRASH 1" always refers to the list in the email you replied to

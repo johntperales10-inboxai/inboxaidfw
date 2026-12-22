@@ -13,7 +13,7 @@ import { MANAGE_SUBSCRIPTION_HREF, PREMIUM_ON_SALE } from "@/lib/features";
 
 const basic = [
   "Stars emails from trusted senders",
-  "Deletes spam automatically",
+  "Clears inbox junk automatically",
   "Unsubscribes from dead newsletters",
   "Email alerts when agent needs input",
   "Runs every hour in the background",

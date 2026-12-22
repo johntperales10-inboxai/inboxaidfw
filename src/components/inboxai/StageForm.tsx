@@ -16,7 +16,6 @@ export function StageForm({ onBack, onSubmit, userEmail, initial }: Props) {
   const [senders, setSenders] = useState<string[]>(initial?.trustedSenders ?? [""]);
   const [trustedDomains, setTrustedDomains] = useState<string[]>(initial?.trustedDomains?.length ? initial.trustedDomains : [""]);
   const [days, setDays] = useState(initial?.unsubscribeAfterDays ?? 60);
-  const [deleteSpam, setDeleteSpam] = useState(initial?.deleteSpam ?? true);
   const [notificationEmail, setNotificationEmail] = useState(initial ? (initial.notificationEmail ?? "") : (userEmail ?? ""));
   const [notificationFrequency, setNotificationFrequency] = useState<NotificationFrequency>(initial?.notificationFrequency ?? "daily");
   const [error, setError] = useState("");
@@ -62,7 +61,6 @@ export function StageForm({ onBack, onSubmit, userEmail, initial }: Props) {
       trustedSenders: cleaned,
       trustedDomains: domains,
       unsubscribeAfterDays: days,
-      deleteSpam,
       notificationFrequency,
       notificationEmail: notificationEmail.trim() || undefined,
     });
@@ -191,16 +189,6 @@ export function StageForm({ onBack, onSubmit, userEmail, initial }: Props) {
             </div>
           </div>
 
-          {/* Toggles */}
-          <div className="space-y-3">
-            <ToggleRow
-              label="Auto-delete spam"
-              desc="Moves everything in your spam folder to trash every hour"
-              checked={deleteSpam}
-              onChange={setDeleteSpam}
-            />
-          </div>
-
           {/* Notification email */}
           <div>
             <label className="block text-base font-semibold">Notification email</label>
@@ -279,37 +267,5 @@ export function StageForm({ onBack, onSubmit, userEmail, initial }: Props) {
         </div>
       </div>
     </section>
-  );
-}
-
-function ToggleRow({
-  label,
-  desc,
-  checked,
-  onChange,
-}: {
-  label: string;
-  desc: string;
-  checked: boolean;
-  onChange: (v: boolean) => void;
-}) {
-  return (
-    <div className="flex items-start justify-between gap-4 p-4 rounded-xl bg-card border border-border">
-      <div className="flex-1">
-        <div className="font-medium">{label}</div>
-        <div className="text-sm text-muted-foreground mt-0.5">{desc}</div>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors mt-1 ${checked ? "bg-primary" : "bg-muted"}`}
-      >
-        <span
-          className={`pointer-events-none inline-block size-6 rounded-full bg-background shadow-lg transform transition-transform ${checked ? "translate-x-5" : "translate-x-0"}`}
-        />
-      </button>
-    </div>
   );
 }

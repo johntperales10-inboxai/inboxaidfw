@@ -23,7 +23,7 @@ const inboxRows = [
 
 const tiles = [
   { tone: "tile-dark", eyebrow: "Stars important emails", title: ["The people who matter", "always rise to the top."], body: "Tell the AI who you trust. It learns your network and makes sure every email from a real person in your life gets starred and stays visible." },
-  { tone: "tile-white", eyebrow: "Clears spam automatically", title: ["Spam gone", "every hour. On the dot."], body: "AI reads and categorizes every incoming email. Anything it identifies as spam disappears — quietly, automatically, every 60 minutes. You never see it." },
+  { tone: "tile-white", eyebrow: "Clears junk automatically", title: ["Junk cleared", "every hour."], body: "AI sorts the new email in your inbox. What it identifies as junk moves to the trash, where you can recover it for 30 days. Gmail's own spam folder is left alone." },
   { tone: "tile-black", eyebrow: "Unsubscribes for you", title: ["Newsletters you forgot", "you signed up for."], body: "The ones piling up from three years ago. The brand you bought from once. The AI finds them and unsubscribes — no action required from you." },
   { tone: "tile-light", eyebrow: "Email alerts when unsure", title: ["It asks when", "it needs you."], body: "When the AI finds something it can't confidently categorize, it emails you directly. You decide. It learns. Gets smarter every time." },
 ];
@@ -36,14 +36,14 @@ const problems = [
 
 const steps = [
   { n: "01", title: "Tell it who matters", body: "Add the names and email addresses of people you actually care about. Family, friends, teachers, teammates." },
-  { n: "02", title: "Set your preferences", body: "Choose how often you want alerts, what kind of emails to clear automatically, and how aggressive the spam filter runs." },
+  { n: "02", title: "Set your preferences", body: "Choose how often you want alerts, and how long a newsletter can go unopened before the AI unsubscribes you." },
   { n: "03", title: "It runs itself", body: "From here, the AI handles everything. Checks hourly, stars what matters, clears the rest. No further input needed." },
 ];
 
 const basicFeatures = [
   "AI reads and categorizes every email",
   "Stars emails from people you trust",
-  "Clears spam every hour",
+  "Clears inbox junk every hour",
   "Unsubscribes from forgotten newsletters",
   "Email alerts when it needs your input",
   "Runs inside your Google account — private",
@@ -197,7 +197,7 @@ export function Landing() {
         <h1 className="hero-headline">Your Gmail inbox,<br />managed by AI.</h1>
         <p className="hero-sub">
           A personal AI agent that lives inside your own Google account. It stars emails from people you care about,
-          deletes spam, unsubscribes from newsletters you've forgotten about, and emails you when it finds something
+          clears junk, unsubscribes from newsletters you've forgotten about, and emails you when it finds something
           it's not sure about.
         </p>
         <p className="hero-tagline">From $4.99 a month · Cancel anytime</p>
