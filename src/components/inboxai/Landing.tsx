@@ -62,7 +62,7 @@ const premiumFeatures = [
 
 const faqs = [
   { q: "Doesn't Google already do this?", a: "Gmail has basic filters you set up manually — you write the rules, you maintain them, and they never learn. Heruso AI reads and understands every email, makes decisions automatically, gets smarter from your answers, and runs itself every hour. Gmail gives you a filing cabinet. Heruso AI gives you a personal assistant." },
-  { q: "Is my email safe?", a: "Yes. The agent runs entirely inside your own Google account — nobody else ever sees your emails. You can revoke access any time from your Google account settings." },
+  { q: "Is my email safe?", a: "The agent runs inside your own Google account, and we never see your emails. It uses Google's Gemini AI to read them. With a free Gemini key, Google may use that content to improve its products, and human reviewers may see some of it. You can revoke access any time from your Google account settings." },
   { q: "Do I need to know how to code?", a: "No. The setup wizard builds your custom script automatically. You copy and paste it into one place and click run. The whole process takes about 5 minutes." },
   { q: "What if the agent makes a mistake?", a: "The agent never permanently deletes anything. Trashed emails stay in your trash for 30 days so you can always recover them. And if it's unsure about something, it asks you first rather than guessing." },
   { q: "What happens after I pay?", a: "Come back to this page and click “Sign in to set up” using the same Google account you subscribed with. You'll fill out a short form, copy your custom script, and follow the steps. Most people are up and running in under 10 minutes." },
