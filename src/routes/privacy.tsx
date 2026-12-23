@@ -36,7 +36,7 @@ function PrivacyPage() {
         <ul>
           <li><strong>Google sign-in:</strong> when you sign in with Google we receive your name, email address, and profile picture so we can confirm your purchase and keep you signed in.</li>
           <li><strong>Purchase records:</strong> when you buy Heruso AI, our payment provider (Stripe, or Gumroad for older purchases) sends us your email address, order ID, product, subscription status, and order details. We never see or store your card number.</li>
-          <li><strong>Reviews:</strong> if you post a review, we store the first name, star rating, and text you enter. Reviews are shown publicly on our website.</li>
+          <li><strong>Reviews:</strong> if you post a review, we store the first name, star rating, and text you enter. Reviews are shown publicly on our website. We also store your sign-in email with the review to confirm your subscription; it is never shown publicly.</li>
           <li><strong>Setup form:</strong> the trusted senders, settings, and API key you enter in the setup wizard are used in your browser to build your script. They are not sent to or stored on our servers.</li>
         </ul>
       </section>
