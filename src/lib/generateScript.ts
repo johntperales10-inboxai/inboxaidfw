@@ -3,7 +3,7 @@ import dashboardHtml from "./appsScript/dashboard.html?raw";
 
 // Shown at the bottom of every email the agent sends. Raise it with every change to the script below:
 // a new number also re-runs the one-time cleanup in upgradeOnce_().
-export const AGENT_VERSION = "2.2.0";
+export const AGENT_VERSION = "2.2.1";
 
 export type NotificationFrequency = "action-only" | "daily" | "every-run";
 
@@ -105,6 +105,8 @@ const SETTINGS = {
 ${senders}
   ],
   trustedDomains: ${trustedDomainsLiteral},
+  // Addresses or domains whose mail stays in the inbox as it is: never starred, never deleted
+  leaveAlone: [],
   deleteSpam: ${s.deleteSpam},
   unsubscribeAfterDays: ${s.unsubscribeAfterDays},
   notificationEmail: ${s.notificationEmail?.trim() ? `"${s.notificationEmail.trim().replace(/"/g, '\\"')}"` : "Session.getActiveUser().getEmail()"},
@@ -187,6 +189,7 @@ const Rules = {
   },
   // Checks sender first, then domain, then request type
   match(senderEmail, requestType) {
+    if (isLeftAlone_(senderEmail)) return { rule_id: "leaveAlone", pattern_type: "sender", action: "IGNORE" };
     const rules = this.load();
     const email = (senderEmail || "").toLowerCase();
     const domain = email.split("@")[1] || "";
@@ -501,7 +504,7 @@ Signs of a real person: conversational tone, addresses the recipient personally,
 Signs of bulk or automated mail: a List-Unsubscribe header, a sender address like noreply, info, newsletter, marketing, deals, offers, updates or notifications, promotional wording, polished layout, a business name instead of a person's name.
 
 Then choose one:
-STAR = a real person wrote it, or it is automated mail the recipient would be hurt by missing: a security alert, sign-in code, bill, payment problem, receipt, travel, appointment, deadline, or a notice from their school, job, bank, doctor or government.
+STAR = a real person wrote it, or it is automated mail the recipient would be hurt by missing: a security or account alert, a sign-in code, a request to confirm an email address or account, an invitation to a personal event, a bill, payment problem, receipt, travel, appointment, deadline, or a notice from their school, job, bank, doctor or government.
 UNSUB = newsletters, marketing, promotions, digests, social network updates and any other mailing list.
 TRASH = junk, scams, cold sales pitches, and automated notices nobody needs to act on or keep.
 FLAG = only when a person might have written it and you truly can't tell whether the recipient would want it.
@@ -509,6 +512,7 @@ FLAG = only when a person might have written it and you truly can't tell whether
 Rules:
 - A real person's email is always STAR. Never TRASH or UNSUB it.
 - Bulk, promotional and automated mail is never FLAG. Pick UNSUB if it is a mailing list, otherwise TRASH, unless it fits the STAR list above.
+- A List-Unsubscribe header doesn't make account, security, job or school notices junk. Judge them by what they say.
 - An email that only pretends to be personal or urgent (mass sales pitch, phishing, prize) is TRASH.
 
 Reply ONLY:
@@ -615,7 +619,10 @@ function sortNewMail_(actioned) {
 }
 
 // Subjects that may matter even from a sender whose other mail is junk (a store's receipt, a bank's fraud alert)
-const SENSITIVE_SUBJECT = /\\b(security|sign[- ]?in|log[- ]?in|password|passcode|verif\\w+|one-time code|2fa|invoice|bill|billing|payment|receipt|refund|statement|tax|fraud|appointment|reservation|itinerary|flight|deadline|interview|application|admissions?|shipped|delivered|order (confirm\\w*|number|#)|your order)\\b/i;
+const SENSITIVE_SUBJECT = /\\b(security|sign[- ]?in|log[- ]?in|password|passcode|verif\\w+|one-time code|2fa|invoice|bill|billing|payment|receipt|refund|statement|tax|fraud|appointment|reservation|itinerary|flight|deadline|interview|application|admissions?|shipped|delivered|order (confirm\\w*|number|#)|your order|confirm your|activate your|account data|recovery (email|phone|contact)|invited|invitation)\\b/i;
+// Account emails you may need at any moment. If Gemini calls one junk, it's left alone in the inbox instead of
+// deleted, and the sender isn't remembered as junk because of it. Your own rules still apply.
+const ACCOUNT_SUBJECT = /\\b(confirm|verify|activate|validate)\\b.{0,30}\\b(e-?mail|account|address|identity|registration|sign[- ]?up)\\b|\\b(security alert|new sign[- ]?in|account data|recovery (email|phone|contact)|password|(verification|one-time|security|login) code)\\b/i;
 
 function sortThread_(thread, run) {
   const msgs = thread.getMessages();
@@ -648,6 +655,7 @@ function sortThread_(thread, run) {
     decision = decideWithGemini_(thread, senderEmail, extractName(senderFull), subject, snippet, isBulk_(msg), run);
     // Gemini is unavailable or stumbled on this one: it stays in the inbox and is tried again
     if (!decision) return;
+    if (decision.action !== "STAR" && ACCOUNT_SUBJECT.test(subject)) { run.handled.push({ threadId: thread.getId() }); return; }
     if (decision.action === "FLAG") {
       if (known) decision = known;
       // Mailing lists are never a question
@@ -902,6 +910,14 @@ function sendQuestions_(queue, subjectPrefix) {
   return true;
 }
 
+// SETTINGS.leaveAlone: addresses or domains whose mail stays in the inbox as it is. Never starred, never deleted.
+function isLeftAlone_(email) {
+  const e = (email || "").toLowerCase().trim(), domain = e.split("@")[1] || "";
+  return (SETTINGS.leaveAlone || []).some(x => {
+    const v = String(x).toLowerCase().trim().replace(/^@/, "");
+    return v && (e === v || domain === v || domain.endsWith("." + v));
+  });
+}
 function isTrustedSender(email) {
   const e = (email || "").toLowerCase().trim();
   const domain = e.split("@")[1] || "";
@@ -1102,7 +1118,9 @@ function unsubLine_(result, who) {
 function testOnRealEmails() {
   const started = Date.now(), picked = [], seen = {}, props = PropertiesService.getScriptProperties();
   // Each run carries on from the last one instead of testing the same emails again
-  const tested = JSON.parse(props.getProperty("testedEmails") || "[]");
+  // A new version starts over, so you can see what it changed
+  const saved = JSON.parse(props.getProperty("testedEmails") || "{}");
+  const tested = saved.version === AGENT_VERSION ? saved.ids : [];
   tested.forEach(id => seen[id] = true);
   const add = (query, max) => {
     let n = 0;
@@ -1125,6 +1143,7 @@ function testOnRealEmails() {
     const preview = cleanText_(msg.getPlainBody(), 300);
     let result, d_ = null;
     if (isTrustedSender(email)) result = "KEEP: trusted sender, never deleted or unsubscribed";
+    else if (isLeftAlone_(email)) result = "LEAVE ALONE: on your leaveAlone list, never starred or deleted";
     else if (isRealPerson(msg)) result = "STAR: real person";
     else {
       if (asked++) Utilities.sleep(5000);
@@ -1133,6 +1152,7 @@ function testOnRealEmails() {
       else {
         result = d.action + ": " + d.reason;
         if (d.action === "FLAG") result = isBulk_(msg) && !SENSITIVE_SUBJECT.test(subject) ? "UNSUB: mailing list" : "ASK YOU: " + d.reason;
+        if (d.action !== "STAR" && ACCOUNT_SUBJECT.test(subject)) result = "LEAVE ALONE: account email, never deleted (Gemini said " + d.action + ")";
         if (/^UNSUB/.test(result)) {
           const u = getUnsubscribeInfo(msg);
           result += "\\n   Unsubscribe: " + (!u ? "not possible, the email has no unsubscribe option" : u.oneClick ? "one-click" + (u.mailto ? ", with email as a backup" : "") : u.mailto ? "by email" : "by opening their web link");
@@ -1145,7 +1165,7 @@ function testOnRealEmails() {
     // A bad key or setup fails the same way for every email
     if (/^ERROR \\((key|setup)/.test(result)) break;
   }
-  props.setProperty("testedEmails", JSON.stringify(tested.slice(-200)));
+  props.setProperty("testedEmails", JSON.stringify({ version: AGENT_VERSION, ids: tested.slice(-200) }));
   const summary = lines.length + " emails tested, " + asked + " sent to Gemini, " + errors + " errors";
   const left = picked.length - lines.length;
   if (limitHit) lines.push("Stopped: today's free Gemini limit is used up. It resets at midnight Pacific time. Run testOnRealEmails again after that.");

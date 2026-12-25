@@ -136,3 +136,34 @@ test("a big spam folder is cleared in one go, past emails that are kept", () => 
 test("the script never deletes anything permanently", () => {
   assert.doesNotMatch(S, /Gmail\.Users|batchDelete|\.remove\(.*[Mm]essage|deleteMessage|emptyTrash/);
 });
+
+test("account emails are never deleted because Gemini calls them junk, and don't mark the sender as junk", () => {
+  for (const verdict of ["TRASH", "UNSUB", "FLAG"]) {
+    const w = new World(S, { gemini: () => decide(verdict) });
+    const keep = ["Confirm your email address", "Confirm your Unsplash Account", "You shared some Google Account data with Shop", "Security alert", "Someone added you as their recovery email", "Your verification code is 123"].map((subject, i) => w.mail({ from: `S <no-reply@svc${i}.example>`, subject, unsub: LINK }));
+    const promo = w.mail({ from: "S <no-reply@svc0.example>", subject: "Big sale", unsub: LINK });
+    w.hours(3);
+    assert.ok(keep.every((t) => t.box === "inbox"), verdict); assert.equal(promo.box, "trash"); assert.equal(w.alerts().length, 0);
+  }
+});
+
+test("your own TRASH rule still beats the account-email protection, and ordinary promos are still cleared", () => {
+  const w = new World(S, { gemini: () => decide("UNSUB") });
+  w.props.set("agentRules", JSON.stringify([{ rule_id: "R1", pattern_type: "sender", pattern_value: "a@svc.example", action: "TRASH", created_at: "2027-01-01T00:00:00Z" }]));
+  const ruled = w.mail({ from: "A <a@svc.example>", subject: "Confirm your email address" });
+  const promo = w.mail({ from: "B <b@shop.example>", subject: "Our address has changed, 50% off", unsub: LINK });
+  w.call(); assert.deepEqual([ruled.box, promo.box], ["trash", "trash"]);
+});
+
+test("leaveAlone: mail stays in the inbox, never starred, deleted, unsubscribed, swept or asked about", () => {
+  const s = S.replace("leaveAlone: []", 'leaveAlone: ["shifts.example", "one@person.example"]'); assert.notEqual(s, S);
+  for (const verdict of ["STAR", "TRASH", "UNSUB", "FLAG"]) {
+    const w = new World(s, { gemini: () => decide(verdict) });
+    const keep = [0, 1, 40, 50].flatMap((ageDays) => ["no reply <noreply@shifts.example>", "X <x@mail.shifts.example>", "One <one@person.example>"].map((from) => w.mail({ from, subject: "A sub has been requested", unsub: LINK, ageDays })));
+    const spam = w.mail({ from: "no reply <noreply@shifts.example>", box: "spam", ageDays: 3 }), other = w.mail({ from: "N <n@notshifts.example>", unsub: LINK });
+    w.hours(30); w.call("testOnRealEmails()");
+    assert.ok(keep.every((t) => t.box === "inbox" && !t.msgs[0].starred), verdict); assert.equal(spam.box, "spam");
+    assert.ok(w.prompts.every((p) => !/@(mail\.)?shifts\.example|one@person/.test(p))); assert.equal(w.asked("shifts.example\u003e"), 0);
+    if (verdict !== "STAR") assert.equal(other.box, "trash");
+  }
+});
