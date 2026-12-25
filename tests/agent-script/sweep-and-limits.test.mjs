@@ -102,3 +102,18 @@ test("Premium script: loads, scores the dashboard, and its Trash button works", 
   const r = w.call("getPriorityInbox()"); assert.equal(r.aiAvailable, true); assert.equal(r.rows[0].score.importanceScore, 80);
   w.call(`dashboardAction("${t.msgs[0].id}", "trash")`); assert.equal(t.box, "trash");
 });
+
+test("testOnRealEmails says when it ran out of time, and the next run carries on from there", () => {
+  const w = new World(script(), { gemini: () => { w.now += 60000; return decide("TRASH"); } });
+  const all = Array.from({ length: 12 }, (_, i) => w.mail({ from: `N${i} <n${i}@n${i}.example>`, subject: `Mail number ${i}.`, ageDays: 1 + i / 10 }));
+  const seen = [];
+  for (let run = 0; run < 4; run++) {
+    w.call("testOnRealEmails()");
+    const body = w.sent.at(-1).body;
+    if (run === 0) assert.match(body, /Ran out of time with \d+ emails left/);
+    if (run === 3) assert.doesNotMatch(body, /Ran out of time/);
+    seen.push(...(body.match(/Mail number \d+/g) || []));
+  }
+  assert.equal(seen.length, 12); assert.equal(new Set(seen).size, 12);
+  assert.ok(all.every((t) => t.box === "inbox"));
+});

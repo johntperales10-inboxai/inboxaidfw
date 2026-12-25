@@ -3,7 +3,7 @@ import dashboardHtml from "./appsScript/dashboard.html?raw";
 
 // Shown at the bottom of every email the agent sends. Raise it with every change to the script below:
 // a new number also re-runs the one-time cleanup in upgradeOnce_().
-export const AGENT_VERSION = "2.0.1";
+export const AGENT_VERSION = "2.0.2";
 
 export type NotificationFrequency = "action-only" | "daily" | "every-run";
 
@@ -1036,10 +1036,13 @@ function unsubLine_(result, who) {
 // Run this before setupTrigger. It sorts about 25 of your real emails with Gemini and emails you what it WOULD do.
 // Nothing is starred, deleted, unsubscribed or remembered.
 function testOnRealEmails() {
-  const started = Date.now(), picked = [], seen = {};
+  const started = Date.now(), picked = [], seen = {}, props = PropertiesService.getScriptProperties();
+  // Each run carries on from the last one instead of testing the same emails again
+  const tested = JSON.parse(props.getProperty("testedEmails") || "[]");
+  tested.forEach(id => seen[id] = true);
   const add = (query, max) => {
     let n = 0;
-    GmailApp.search(query, 0, 60).forEach(t => {
+    GmailApp.search(query, 0, 100).forEach(t => {
       if (n >= max || picked.length >= 25 || seen[t.getId()]) return;
       const msgs = t.getMessages(), msg = msgs[msgs.length - 1];
       if (!msg || isAgentMail_(extractEmail(msg.getFrom()), msg.getSubject() || "")) return;
@@ -1047,7 +1050,7 @@ function testOnRealEmails() {
     });
   };
   // A few from your trusted organizations first, to show they're left alone
-  SETTINGS.trustedDomains.slice(0, 3).forEach(d => add("from:" + String(d).trim().replace(/^@/, ""), 3));
+  if (!tested.length) SETTINGS.trustedDomains.slice(0, 3).forEach(d => add("from:" + String(d).trim().replace(/^@/, ""), 3));
   add("in:inbox newer_than:30d", 25);
   const lines = [];
   let errors = 0, asked = 0;
@@ -1072,11 +1075,15 @@ function testOnRealEmails() {
         }
       }
     }
+    if (!/^ERROR/.test(result)) tested.push(msg.getThread().getId());
     lines.push((lines.length + 1) + ". " + from + "\\n   \\"" + subject + "\\"\\n   " + result);
     // A bad key or setup fails the same way for every email
     if (/^ERROR \\((key|setup)/.test(result)) break;
   }
+  props.setProperty("testedEmails", JSON.stringify(tested.slice(-200)));
   const summary = lines.length + " emails tested, " + asked + " sent to Gemini, " + errors + " errors";
+  const left = picked.length - lines.length;
+  if (left > 0 && !errors) lines.push("Ran out of time with " + left + " emails left (this took " + Math.round((Date.now() - started) / 1000) + " seconds). Run testOnRealEmails again to test the next ones.");
   Logger.log(summary + "\\n\\n" + lines.join("\\n\\n"));
   sendAgentEmail_("Gmail Agent test: " + summary, "This was only a test. Nothing in your inbox was changed, and no unsubscribe requests were sent.\\n\\n" + summary + "\\n\\n" + lines.join("\\n\\n"));
 }
