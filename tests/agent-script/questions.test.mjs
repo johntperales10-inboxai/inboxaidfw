@@ -71,21 +71,70 @@ test("upgrade from daily mode: saved-up errors are dropped, real questions and a
 
 // ---------------- 3. When and how often questions are asked ----------------
 for (const freq of ["action-only", "daily", "every-run"]) {
-  test(`at most one question email a day, never twice about a sender while it waits (${freq})`, () => {
+  test(`at most one question email a day, and a sender is only asked about again after 2 days (${freq})`, () => {
     const w = new World(script({ notificationFrequency: freq }), { start: "2027-03-01T00:10:00Z", gemini: () => decide("FLAG", "Can't tell") });
     w.hours(24 * 6, (h) => { w.mail({ from: `N <n${h}@new.example>` }); w.mail({ from: "Same <same@unsure.example>" }); });
     const days = w.alerts().map((a) => new Date(a.at).toISOString().slice(0, 10));
     assert.ok(days.length > 0);
     assert.equal(new Set(days).size, days.length);
     assert.ok(w.alerts().every((a) => new Date(a.at).getUTCHours() >= 8));
-    assert.equal(w.asked("same@unsure.example"), 1);
+    const same = w.alerts().filter((a) => a.body.split("HOW TO HANDLE")[0].includes("same@unsure.example"));
+    assert.equal(same.length, 3);
+    same.slice(1).forEach((a, i) => assert.ok(a.at - same[i].at >= 47.75 * 3600000));
+    assert.ok(w.alerts().filter((a) => a.thread.box === "inbox").length <= 2);
   });
 }
+
+// ---------------- Unanswered for 2 days: replaced by a new email ----------------
+for (const freq of ["action-only", "daily", "every-run"]) {
+  test(`an unanswered question email is trashed after 2 days and replaced; answers to the new one work (${freq})`, () => {
+    const w = new World(script({ notificationFrequency: freq }), { start: "2027-03-01T08:10:00Z", gemini: () => decide("FLAG") });
+    const a = w.mail({ from: "A <a@a.example>" }), b = w.mail({ from: "B <b@b.example>" }); w.hours(1);
+    const first = w.alerts()[0];
+    w.reply("IGNORE " + (first.body.indexOf("a@a.example") < first.body.indexOf("b@b.example") ? 1 : 2), first);
+    w.hours(45); assert.equal(first.thread.box, "inbox"); assert.equal(w.alerts().length, 1);
+    w.hours(4); assert.equal(first.thread.box, "trash"); assert.equal(w.alerts().length, 2);
+    const second = w.alerts()[1];
+    assert.match(second.body, /^This replaces an earlier email/); assert.match(second.body, /b@b\.example/); assert.doesNotMatch(second.body, /a@a\.example/);
+    w.reply("TRASH 1", second); w.hours(24 * 4);
+    assert.equal(b.box, "trash"); assert.equal(a.box, "inbox"); assert.equal(w.alerts().length, 2);
+  });
+}
+
+test("ignored for 10 days: never more than one copy of the question in the inbox", () => {
+  const w = new World(S, { gemini: () => decide("FLAG") }); w.mail({ from: "A <a@a.example>" });
+  w.hours(240, () => assert.ok(w.alerts().filter((q) => q.thread.box === "inbox").length <= 1));
+  assert.equal(w.alerts().length, 5);
+});
+
+test("the old question email stays until the new one is really sent", () => {
+  const w = new World(S, { gemini: () => decide("FLAG") }); const a = w.mail({ from: "A <a@a.example>" }); w.hours(1);
+  const first = w.alerts()[0]; w.failSend = true; w.hours(50); assert.equal(first.thread.box, "inbox");
+  w.failSend = false; w.hours(2); assert.equal(first.thread.box, "trash"); assert.equal(w.asked("a@a.example"), 2);
+  w.reply("TRASH 1", w.alerts()[1]); w.call(); assert.equal(a.box, "trash");
+});
+
+test("dealt with it yourself: the old question email goes, and no new one comes", () => {
+  const w = new World(S, { gemini: () => decide("FLAG") }); const a = w.mail({ from: "A <a@a.example>" }); w.hours(1);
+  a.msgs[0].unread = false; w.hours(72);
+  assert.equal(w.alerts().length, 1); assert.equal(w.alerts()[0].thread.box, "trash");
+});
+
+test("old error alerts and mailing-list questions from earlier versions are not asked again", () => {
+  const w = new World(S, { gemini: () => decide("TRASH"), web: () => 200 }), at = w.now - 3 * 86400000, id = "B" + at.toString(36).toUpperCase();
+  const bad = w.mail({ from: "S <s@shop.example>" }), list = w.mail({ from: "L <l@list.example>", unsub: LINK });
+  const alert = w.mail({ from: ME, subject: `2 email(s) need your attention [${id}]`, ageDays: 3 });
+  const item = (t, reason, senderEmail) => ({ from: t.msgs[0].from, subject: "x", reason, threadId: t.id, senderEmail });
+  w.props.set("flaggedThreads", JSON.stringify({ [bad.id]: at, [list.id]: at })); w.props.set("pendingBatches", JSON.stringify([id]));
+  w.props.set("pendingFlagged_" + id, JSON.stringify([item(bad, "No response from Gemini (HTTP 400)", "s@shop.example"), item(list, "Not sure", "l@list.example")]));
+  w.hours(3);
+  assert.equal(w.alerts().length, 0); assert.deepEqual([bad, list, alert].map((t) => t.box), ["trash", "trash", "trash"]);
+});
 
 test("no question email when there is nothing new to ask", () => {
   const w = new World(S, { gemini: () => decide("FLAG") });
   w.mail({ from: "A <a@unsure.example>" });
-  w.hours(24 * 5, () => w.mail({ from: "A <a@unsure.example>" }));
+  w.hours(24, () => w.mail({ from: "A <a@unsure.example>" }));
   assert.equal(w.alerts().length, 1);
   assert.equal(w.sent.length, 1);
 });

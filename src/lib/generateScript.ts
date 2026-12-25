@@ -3,7 +3,7 @@ import dashboardHtml from "./appsScript/dashboard.html?raw";
 
 // Shown at the bottom of every email the agent sends. Raise it with every change to the script below:
 // a new number also re-runs the one-time cleanup in upgradeOnce_().
-export const AGENT_VERSION = "2.0.2";
+export const AGENT_VERSION = "2.1.0";
 
 export type NotificationFrequency = "action-only" | "daily" | "every-run";
 
@@ -767,20 +767,67 @@ function queueQuestion_(item) {
   markThreadsFlagged([item]);
 }
 
+// A question email you haven't answered in 2 days is moved to Trash and replaced by a new one, which asks about
+// whatever on it still needs an answer. 15 minutes of slack, because hourly runs don't start at the exact minute.
+const REASK_MS = 2 * DAY_MS - 900000;
+let unanswered_ = [];   // question emails being replaced in this run: { id, items }
+function findUnanswered_() {
+  unanswered_ = [];
+  const items = [];
+  pendingBatchIds_().forEach(id => {
+    // A list's id is the time it was made, in base 36
+    const age = Date.now() - (parseInt(id.substring(1), 36) || 0);
+    if (age < REASK_MS || age > QUESTION_DAYS * DAY_MS) return;
+    const waiting = getPendingFlagged(id).filter(f => f && f.threadId && !f.done && !f.replaced);
+    if (!waiting.length) return;
+    unanswered_.push({ id: id });
+    // Questions from older versions that were only errors are not asked again
+    waiting.forEach(f => { if (!ERROR_REASON.test(f.reason || "")) items.push(f); });
+  });
+  return items;
+}
+// Runs only once the new email is out, or when nothing on the old one needs an answer any more
+function removeUnanswered_() {
+  unanswered_.forEach(old => {
+    // The old list is kept, so a reply you were already writing still works
+    saveBig_("pendingFlagged_" + old.id, getPendingFlagged(old.id).map(f => Object.assign(f, { replaced: true })));
+    try {
+      const done = JSON.parse(PropertiesService.getScriptProperties().getProperty("processedReplies") || "[]");
+      GmailApp.search('from:me subject:"' + old.id + '"', 0, 5).forEach(thread => {
+        const msgs = thread.getMessages();
+        if (!msgs.length || !isOwnAgentEmail_(msgs[0]) || (msgs[0].getSubject() || "").indexOf("[" + old.id + "]") === -1) return;
+        // You replied while this run was busy: leave it, so the next run can read your answer
+        if (msgs.slice(1).some(m => !isOwnAgentEmail_(m) && done.indexOf(m.getId()) === -1)) return;
+        thread.moveToTrash();
+      });
+    } catch (e) { Logger.log("Removing an old question email failed: " + e.message); }
+  });
+  unanswered_ = [];
+}
+
+// Unanswered questions first, then new ones.
 // Drops questions that no longer need asking: you opened, starred or deleted the email, or made a rule
 function openQuestions_() {
-  const queue = loadQuestions_();
-  if (!queue.length) return queue;
+  const fresh = loadQuestions_(), again = findUnanswered_().filter(q => !fresh.some(f => f.threadId === q.threadId));
+  const queue = again.concat(fresh);
+  if (!queue.length) { removeUnanswered_(); return queue; }
   const seen = loadFlaggedThreads();
   const open = queue.filter(q => {
     let there = false;
-    try { const t = GmailApp.getThreadById(q.threadId); there = !!t && !t.isInTrash() && t.isUnread() && !t.hasStarredMessages(); } catch (e) {}
+    try {
+      const t = GmailApp.getThreadById(q.threadId);
+      there = !!t && !t.isInTrash() && t.isUnread() && !t.hasStarredMessages();
+      // Older versions also asked about mailing lists. Those get sorted instead.
+      if (there && again.indexOf(q) !== -1 && isBulk_(t.getMessages().slice(-1)[0]) && !SENSITIVE_SUBJECT.test(q.subject || "")) there = false;
+    } catch (e) {}
     if (there && !isTrustedSender(q.senderEmail) && !Rules.match(q.senderEmail, q.requestType)) return true;
     delete seen[q.threadId];
     if (Asked.isWaiting(q.senderEmail)) Asked.clear(q.senderEmail);
     return false;
   });
-  if (open.length !== queue.length) { saveBig_("questionQueue", open); saveBig_("flaggedThreads", seen); }
+  // Unanswered ones stay on their old list until the new email is really sent
+  if (open.length !== queue.length) { saveBig_("questionQueue", open.filter(q => again.indexOf(q) === -1)); saveBig_("flaggedThreads", seen); }
+  if (!open.length) removeUnanswered_();
   return open;
 }
 
@@ -825,13 +872,15 @@ function sendQuestions_(queue, subjectPrefix) {
   // Save the list before sending, so your reply can always find it
   storePendingFlagged(batchId, items);
   if (!sendAgentEmail_((subjectPrefix || "") + \`\${items.length} email(s) need your attention [\${batchId}]\`,
+    (unanswered_.length ? "This replaces an earlier email you didn't answer. I moved that one to Trash.\\n\\n" : "") +
     \`I wasn't sure about \${items.length} email(s), so I left them alone:\\n\\n\${lines}\\n\\n\${instructions}\` + (did.length ? "\\n\\nWHAT I ALREADY DID:\\n" + Activity.text(did) : ""))) {
     dropPendingFlagged_(batchId);
     return false;
   }
   props.setProperty("questionsSentOn", today_());
   saveBig_("questionQueue", queue.slice(items.length));
-  // The 7 days to answer start now
+  removeUnanswered_();
+  // The waiting time starts now
   items.forEach(q => Asked.wait(q.senderEmail));
   markThreadsFlagged(items);
   Activity.markReported();
