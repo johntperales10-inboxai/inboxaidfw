@@ -92,7 +92,7 @@ function dashboardRow_(thread, msg, waiting) {
     senderName: extractName(from),
     senderEmail: extractEmail(from),
     subject: msg.getSubject() || "(no subject)",
-    preview: msg.getPlainBody().replace(/\s+/g, " ").trim().substring(0, 200),
+    preview: cleanText_(msg.getPlainBody(), 200),
     receivedAt: msg.getDate().toISOString(),
     starred: msg.isStarred(),
     waiting: waiting,
@@ -131,7 +131,7 @@ function scoreDashboardRows_(rows) {
 // One Gemini call for up to 15 emails. Returns { messageId: rawScoreObject } or null on failure.
 function askGeminiForScores_(rows) {
   const list = rows.map(function (r, i) {
-    return { id: "e" + i, from: r.senderName + " <" + r.senderEmail + ">", subject: r.subject, preview: r.preview.substring(0, 200) };
+    return { id: "e" + i, from: r.senderName + " <" + r.senderEmail + ">", subject: r.subject, preview: cleanText_(r.preview, 200) };
   });
   const prompt =
     "You are ranking a person's unread emails by importance. Today is " + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd") + ".\n" +
@@ -144,20 +144,10 @@ function askGeminiForScores_(rows) {
     "50-69 this week. 25-49 low priority. Below 25 for newsletters and promotions. " +
     "Never score marketing above 40 even if it uses urgent language.\n" +
     "Return ONLY a JSON array with one object per email.\n\nEmails:\n" + JSON.stringify(list);
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=" + SETTINGS.geminiApiKey;
+  const res = callGemini_(prompt, { maxOutputTokens: 8192, responseMimeType: "application/json" }, [2000]);
+  if (res.error) return null;
   try {
-    const res = UrlFetchApp.fetch(url, {
-      method: "post",
-      contentType: "application/json",
-      muteHttpExceptions: true,
-      payload: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.1, maxOutputTokens: 8192, responseMimeType: "application/json" },
-      }),
-    });
-    if (res.getResponseCode() !== 200) return null;
-    const parts = (JSON.parse(res.getContentText()).candidates || [{}])[0].content;
-    const text = ((parts && parts.parts) || []).map(function (p) { return p.text || ""; }).join("").trim();
+    const text = res.text;
     const arr = JSON.parse(text.replace(/^```(json)?\s*/, "").replace(/```\s*$/, ""));
     const out = {};
     (Array.isArray(arr) ? arr : []).forEach(function (o) {
