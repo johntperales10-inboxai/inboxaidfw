@@ -32,7 +32,7 @@ export default defineTool({
       .max(365)
       .optional()
       .describe("Auto-unsubscribe from newsletters unread for this many days (default 30)."),
-    deleteSpam: z.boolean().optional().describe("If true, spam threads are moved to trash each run."),
+    deleteSpam: z.boolean().optional().describe("If true, spam threads at least a day old are moved to trash once a day."),
     notificationFrequency: z
       .enum(["action-only", "daily", "every-run"])
       .optional()

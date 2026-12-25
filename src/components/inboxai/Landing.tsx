@@ -23,7 +23,7 @@ const inboxRows = [
 
 const tiles = [
   { tone: "tile-dark", eyebrow: "Stars important emails", title: ["The people who matter", "always rise to the top."], body: "Tell the AI who you trust. It learns your network and makes sure every email from a real person in your life gets starred and stays visible." },
-  { tone: "tile-white", eyebrow: "Clears spam automatically", title: ["Spam gone", "every hour. On the dot."], body: "AI reads and categorizes every incoming email. Anything it identifies as spam disappears — quietly, automatically, every 60 minutes. You never see it." },
+  { tone: "tile-white", eyebrow: "Clears spam automatically", title: ["Spam gone", "every day. On the dot."], body: "AI reads and sorts every incoming email, and junk moves to your trash on its own. Your spam folder is cleared once a day, and only once an email has been there a full day, so you still have time to rescue a real one." },
   { tone: "tile-black", eyebrow: "Unsubscribes for you", title: ["Newsletters you forgot", "you signed up for."], body: "The ones piling up from three years ago. The brand you bought from once. The AI finds them and unsubscribes — no action required from you." },
   { tone: "tile-light", eyebrow: "Email alerts when unsure", title: ["It asks when", "it needs you."], body: "When the AI finds something it can't confidently categorize, it emails you directly. You decide. It learns. Gets smarter every time." },
 ];
@@ -43,7 +43,7 @@ const steps = [
 const basicFeatures = [
   "AI reads and categorizes every email",
   "Stars emails from people you trust",
-  "Clears spam every hour",
+  "Clears spam every day",
   "Unsubscribes from forgotten newsletters",
   "Email alerts when it needs your input",
   "Runs inside your Google account — private",

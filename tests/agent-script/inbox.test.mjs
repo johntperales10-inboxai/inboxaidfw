@@ -84,7 +84,7 @@ test("Gemini can't trash someone you've written to, a starred email, or a conver
 test("STAR and IGNORE rules win over everything else", () => {
   const w = new World(S, { gemini: () => decide("TRASH"), props: { ...rules(["sender", "a@a.example", "STAR"], ["domain", "b.example", "IGNORE"]), agentMemory: JSON.stringify({ "a@a.example": { action: "TRASH", reason: "x" }, "n@b.example": { action: "UNSUB", reason: "x" } }) } });
   const a = w.mail({ from: "A <a@a.example>", unsub: LINK }), b = w.mail({ from: "B <n@b.example>", unsub: LINK });
-  const old = w.mail({ from: "B <n@b.example>", unsub: LINK, ageDays: 40 }), spam = w.mail({ from: "B <n@b.example>", box: "spam" });
+  const old = w.mail({ from: "B <n@b.example>", unsub: LINK, ageDays: 40 }), spam = w.mail({ from: "B <n@b.example>", box: "spam", ageDays: 2 });
   w.hours(30);
   assert.deepEqual([a, b, old, spam].map((t) => t.box), ["inbox", "inbox", "inbox", "spam"]);
   assert.ok(a.msgs[0].starred && !b.msgs[0].starred);
@@ -108,11 +108,29 @@ test("a receipt or security alert from a junk sender gets a fresh look instead o
 test("spam folder is emptied, except trusted, starred, kept or known senders", () => {
   const w = new World(S, { gemini: () => decide("TRASH") });
   w.mail({ from: ME, to: "pal-example@gmail.com", ageDays: 50, unread: false, box: "archive" });
-  const spam = Array.from({ length: 30 }, (_, i) => w.mail({ from: `Z <z${i}@gmail.com>`, box: "spam" }));
-  const keep = [w.mail({ from: "C <coach@club.example>", box: "spam" }), w.mail({ from: "P <pal-example@gmail.com>", box: "spam" }), w.mail({ from: "Q <q@q.example>", box: "spam", starred: true })];
+  const spam = Array.from({ length: 30 }, (_, i) => w.mail({ from: `Z <z${i}@gmail.com>`, box: "spam", ageDays: 1.1 }));
+  const keep = [w.mail({ from: "C <coach@club.example>", box: "spam", ageDays: 1.1 }), w.mail({ from: "P <pal-example@gmail.com>", box: "spam", ageDays: 1.1 }), w.mail({ from: "Q <q@q.example>", box: "spam", ageDays: 1.1, starred: true })];
   w.call();
   assert.ok(spam.every((t) => t.box === "trash")); assert.ok(keep.every((t) => t.box === "spam"));
-  const off = new World(script({ deleteSpam: false }), { gemini: () => decide("TRASH") }); const s = off.mail({ box: "spam" }); off.call(); assert.equal(s.box, "spam");
+  const off = new World(script({ deleteSpam: false }), { gemini: () => decide("TRASH") }); const s = off.mail({ box: "spam", ageDays: 1.1 }); off.call(); assert.equal(s.box, "spam");
+});
+
+test("spam is cleared once a day, and every spam email stays findable for at least a full day", () => {
+  const w = new World(S, { gemini: () => decide("TRASH") }), life = [], clears = new Set();
+  const all = []; const seen = new Set();
+  w.hours(24 * 5, () => {
+    all.push(Object.assign(w.mail({ from: "Z <z@z.example>", box: "spam" }), { born: w.now }));
+    all.filter((t) => t.box === "trash" && !seen.has(t)).forEach((t) => { seen.add(t); life.push(w.now - HOUR - t.born); clears.add(w.now); });
+  });
+  assert.ok(life.length > 70); assert.ok(Math.min(...life) >= 24 * HOUR); assert.ok(Math.max(...life) <= 49 * HOUR);
+  assert.equal(clears.size, 4);
+});
+
+test("a big spam folder is cleared in one go, past emails that are kept", () => {
+  const w = new World(S, { gemini: () => decide("TRASH") });
+  for (let i = 0; i < 120; i++) w.mail({ from: "C <coach@club.example>", box: "spam", ageDays: 1.5 });
+  const spam = Array.from({ length: 250 }, (_, i) => w.mail({ from: `Z <z${i}@z.example>`, box: "spam", ageDays: 3 }));
+  w.call(); assert.ok(spam.every((t) => t.box === "trash")); assert.equal(w.threads.filter((t) => t.box === "spam").length, 120);
 });
 
 test("the script never deletes anything permanently", () => {

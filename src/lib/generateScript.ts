@@ -3,7 +3,7 @@ import dashboardHtml from "./appsScript/dashboard.html?raw";
 
 // Shown at the bottom of every email the agent sends. Raise it with every change to the script below:
 // a new number also re-runs the one-time cleanup in upgradeOnce_().
-export const AGENT_VERSION = "2.0.0";
+export const AGENT_VERSION = "2.0.1";
 
 export type NotificationFrequency = "action-only" | "daily" | "every-run";
 
@@ -908,9 +908,22 @@ function trashThread_(thread, allowedSender) {
   return true;
 }
 
+// Once a day, and only spam that is at least a day old. If Gmail puts a real email in Spam by mistake,
+// you always have a full day to find it there (and then 30 more days in Trash).
 function clearSpam(actioned) {
-  const spam = GmailApp.search("in:spam", 0, 100).filter(t => timeLeft_() > 0 && !trashBlocker_(t, "", true));
-  if (spam.length) { GmailApp.moveThreadsToTrash(spam); actioned.push(\`🗑️ Trashed \${spam.length} spam threads\`); }
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty("spamClearedOn") === today_()) return;
+  let kept = 0, trashed = 0;
+  // Out of time: the rest is cleared on the next run
+  while (timeLeft_() > 0) {
+    const page = GmailApp.search("in:spam older_than:1d", kept, 100);
+    const spam = page.filter(t => t.getMessages().every(m => Date.now() - m.getDate().getTime() >= DAY_MS) && !trashBlocker_(t, "", true));
+    if (spam.length) GmailApp.moveThreadsToTrash(spam);
+    trashed += spam.length;
+    kept += page.length - spam.length;
+    if (page.length < 100) { props.setProperty("spamClearedOn", today_()); break; }
+  }
+  if (trashed) actioned.push(\`🗑️ Emptied your Spam folder: \${trashed} spam threads moved to Trash\`);
 }
 
 function extractEmail(f) { const m = f.match(/<(.+?)>/); return m ? m[1].toLowerCase() : f.toLowerCase().trim(); }

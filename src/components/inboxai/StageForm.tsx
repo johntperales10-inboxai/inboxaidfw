@@ -195,7 +195,7 @@ export function StageForm({ onBack, onSubmit, userEmail, initial }: Props) {
           <div className="space-y-3">
             <ToggleRow
               label="Auto-delete spam"
-              desc="Moves everything in your spam folder to trash every hour"
+              desc="Once a day, moves spam that is at least a day old to trash, so you have time to spot a mistake"
               checked={deleteSpam}
               onChange={setDeleteSpam}
             />
