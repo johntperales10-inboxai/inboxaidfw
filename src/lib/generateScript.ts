@@ -3,7 +3,7 @@ import dashboardHtml from "./appsScript/dashboard.html?raw";
 
 // Shown at the bottom of every email the agent sends. Raise it with every change to the script below:
 // a new number also re-runs the one-time cleanup in upgradeOnce_().
-export const AGENT_VERSION = "2.2.1";
+export const AGENT_VERSION = "2.2.2";
 
 export type NotificationFrequency = "action-only" | "daily" | "every-run";
 
@@ -242,7 +242,7 @@ function applyRule_(rule, thread, msg, senderEmail, run) {
   const id = rule.rule_id;
   // "Everyone at gmail.com" or "every email that looks like a pricing question" also matches friends and family,
   // so those wide rules never delete a real person. A rule for one exact sender always applies.
-  const wide = rule.pattern_type === "request_type" || (rule.pattern_type === "domain" && PERSONAL_DOMAINS.indexOf(rule.pattern_value) !== -1);
+  const wide = rule.pattern_type === "request_type" || (rule.pattern_type === "domain" && isPersonalDomain_(rule.pattern_value));
   if (wide && (rule.action === "TRASH" || rule.action === "UNSUB") && looksLikePerson_(msg)) return false;
   switch (rule.action) {
     case "STAR": msg.star(); run.actioned.push(\`⭐ Starred by learned rule \${id}: \${senderEmail}\`); return true;
@@ -504,12 +504,13 @@ Signs of a real person: conversational tone, addresses the recipient personally,
 Signs of bulk or automated mail: a List-Unsubscribe header, a sender address like noreply, info, newsletter, marketing, deals, offers, updates or notifications, promotional wording, polished layout, a business name instead of a person's name.
 
 Then choose one:
-STAR = a real person wrote it, or it is automated mail the recipient would be hurt by missing: a security or account alert, a sign-in code, a request to confirm an email address or account, an invitation to a personal event, a bill, payment problem, receipt, travel, appointment, deadline, or a notice from their school, job, bank, doctor or government.
+STAR = a real person wrote it, or it is automated mail the recipient would be hurt by missing: a security or account alert, a sign-in code, a request to confirm an email address or account, an invitation to or message about a personal event, a bill, payment problem, receipt, travel, appointment, deadline, a notice from their school, job, bank, doctor or government, or news from a group they belong to, such as a church, team, club or youth group.
 UNSUB = newsletters, marketing, promotions, digests, social network updates and any other mailing list.
 TRASH = junk, scams, cold sales pitches, and automated notices nobody needs to act on or keep.
 FLAG = only when a person might have written it and you truly can't tell whether the recipient would want it.
 
 Rules:
+- An individual's address with no List-Unsubscribe header is probably a person, even if the email has no subject, is nearly empty, only shares a file, or ends in a school or company footer.
 - A real person's email is always STAR. Never TRASH or UNSUB it.
 - Bulk, promotional and automated mail is never FLAG. Pick UNSUB if it is a mailing list, otherwise TRASH, unless it fits the STAR list above.
 - A List-Unsubscribe header doesn't make account, security, job or school notices junk. Judge them by what they say.
@@ -939,11 +940,15 @@ function isAutomated_(email) { return AUTOMATED_NAMES.some(p => email.indexOf(p)
 // Real people are starred before Gemini sees the email (unless autoStarRealPeople is off)
 function isRealPerson(msg) { return !!SETTINGS.autoStarRealPeople && looksLikePerson_(msg); }
 
-// A personal address like gmail.com. People don't add a List-Unsubscribe header, so with one it's a mailing list
+// Schools give students and teachers their own address, so those count as people too
+const SCHOOL_DOMAIN = /(^|\\.)(students?|k12)\\.|\\.edu(\\.[a-z]{2})?$|\\.ac\\.[a-z]{2}$|\\.sch\\.[a-z]{2}$/;
+function isPersonalDomain_(domain) { return PERSONAL_DOMAINS.indexOf(domain) !== -1 || SCHOOL_DOMAIN.test(domain); }
+
+// A personal address like gmail.com, or a school address. People don't add a List-Unsubscribe header, so with one it's a mailing list
 // and Gemini decides, unless you've written to that address yourself (a friend posting in a Google Group).
 function looksLikePerson_(msg) {
   const email = extractEmail(msg.getFrom());
-  if (PERSONAL_DOMAINS.indexOf(email.split("@")[1] || "") === -1 || isAutomated_(email)) return false;
+  if (!isPersonalDomain_(email.split("@")[1] || "") || isAutomated_(email)) return false;
   return !isBulk_(msg) || isKnownContact_(email);
 }
 
@@ -1153,6 +1158,9 @@ function testOnRealEmails() {
         result = d.action + ": " + d.reason;
         if (d.action === "FLAG") result = isBulk_(msg) && !SENSITIVE_SUBJECT.test(subject) ? "UNSUB: mailing list" : "ASK YOU: " + d.reason;
         if (d.action !== "STAR" && ACCOUNT_SUBJECT.test(subject)) result = "LEAVE ALONE: account email, never deleted (Gemini said " + d.action + ")";
+        // The same last check the agent makes before it deletes anything
+        const blocked = /^(UNSUB|TRASH)/.test(result) ? trashBlocker_(msg.getThread(), "") : "";
+        if (blocked) result = "LEAVE ALONE: " + blocked + " (Gemini said " + d.action + ")";
         if (/^UNSUB/.test(result)) {
           const u = getUnsubscribeInfo(msg);
           result += "\\n   Unsubscribe: " + (!u ? "not possible, the email has no unsubscribe option" : u.oneClick ? "one-click" + (u.mailto ? ", with email as a backup" : "") : u.mailto ? "by email" : "by opening their web link");

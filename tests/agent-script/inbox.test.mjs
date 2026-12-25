@@ -167,3 +167,19 @@ test("leaveAlone: mail stays in the inbox, never starred, deleted, unsubscribed,
     if (verdict !== "STAR") assert.equal(other.box, "trash");
   }
 });
+
+test("students and teachers at school addresses are people; school newsletters and look-alikes are not", () => {
+  const w = new World(S, { gemini: () => decide("TRASH") });
+  const people = ["Sam <28sam@student.highschool.example>", "T <teacher@district.k12.tx.us>", "P <prof@college.edu>", "U <u@uni.ac.uk>"].map((from) => w.mail({ from, subject: "(no subject)", body: "" }));
+  const junk = [w.mail({ from: "C <visit@college.edu>", unsub: LINK }), w.mail({ from: "X <x@student-deals.example>" }), w.mail({ from: "Y <y@college.edu.evil.example>" }), w.mail({ from: "N <noreply@college.edu>" })];
+  w.call();
+  assert.ok(people.every((t) => t.box === "inbox" && t.msgs[0].starred)); assert.ok(junk.every((t) => t.box === "trash"));
+});
+
+test("testOnRealEmails reports what the agent would really do with someone you've written to", () => {
+  const w = new World(S, { gemini: () => decide("TRASH") });
+  w.mail({ from: ME, to: "pal@work.example", box: "archive", unread: false, ageDays: 5 });
+  const pal = w.mail({ from: "Pal <pal@work.example>" }); w.call("testOnRealEmails()");
+  assert.match(w.sent.at(-1).body, /LEAVE ALONE: someone you've written to \(Gemini said TRASH\)/);
+  w.call(); assert.equal(pal.box, "inbox");
+});
