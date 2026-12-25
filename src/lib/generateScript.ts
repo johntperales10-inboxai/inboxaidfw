@@ -3,7 +3,7 @@ import dashboardHtml from "./appsScript/dashboard.html?raw";
 
 // Shown at the bottom of every email the agent sends. Raise it with every change to the script below:
 // a new number also re-runs the one-time cleanup in upgradeOnce_().
-export const AGENT_VERSION = "2.1.0";
+export const AGENT_VERSION = "2.2.0";
 
 export type NotificationFrequency = "action-only" | "daily" | "every-run";
 
@@ -411,6 +411,10 @@ function cleanText_(text, max) {
 //   key     = the key is missing or was turned down       setup   = wrong model, region, project or no credit
 //   busy    = rate limit, Google outage or no connection  request = Gemini rejected this one email
 //   empty   = Gemini answered without any text (blocked by a safety filter, out of space, ...)
+// Tried in this order. Google gives each model its own free daily limit, and the "lite" models get far more
+// requests a day than the full one (which allowed only 20 a day on a free key in December 2026).
+const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-flash-latest"];
+const modelsOut_ = {};   // used up or gone, for the rest of this run
 function callGemini_(prompt, config, waits) {
   const key = geminiKey_();
   const fail = (kind, code, detail) => {
@@ -418,12 +422,21 @@ function callGemini_(prompt, config, waits) {
     return { error: true, kind: kind, code: code, detail: redact_(detail) };
   };
   if (!key) return fail("key", 0, "No Gemini key found in Script properties (GEMINI_API_KEY) or in SETTINGS.");
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent";
+  let model = GEMINI_MODELS.find(m => !modelsOut_[m]) || GEMINI_MODELS[GEMINI_MODELS.length - 1];
+  // Moves on to the next model, if there is one left
+  const next = () => {
+    modelsOut_[model] = true;
+    const other = GEMINI_MODELS.find(m => !modelsOut_[m]);
+    if (!other) return false;
+    Logger.log(model + " isn't available right now, using " + other);
+    model = other; options = Object.assign({}, config);
+    return true;
+  };
   let options = Object.assign({}, config), busyTries = 0, emptyTries = 0;
   for (;;) {
     let code = 0, body = "";
     try {
-      const res = UrlFetchApp.fetch(url, {
+      const res = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
         method: "post", contentType: "application/json", muteHttpExceptions: true,
         // Sent as a header, not in the address, so it can't show up in an error message
         headers: { "x-goog-api-key": key },
@@ -448,8 +461,9 @@ function callGemini_(prompt, config, waits) {
     }
 
     if (code === 0 || code === 429 || code >= 500) {
-      // A used-up daily limit won't come back in a few seconds
-      if (busyTries < waits.length && !/PerDay/i.test(body)) {
+      // A used-up daily limit won't come back in a few seconds, but another model may have some left
+      if (code === 429 && /PerDay/i.test(body)) { if (next()) continue; return fail("busy", code, body); }
+      if (busyTries < waits.length) {
         const asked = Number((body.match(/"retryDelay":\\s*"(\\d+)/) || [])[1] || 0) * 1000;
         Utilities.sleep(Math.min(Math.max(waits[busyTries++], asked), 30000) + Math.floor(Math.random() * 1000));
         continue;
@@ -457,8 +471,9 @@ function callGemini_(prompt, config, waits) {
       return fail("busy", code, body);
     }
     if (code === 401 || code === 403 || (code === 400 && /API[_ ]KEY|API key/i.test(body))) return fail("key", code, body);
+    if (code === 404 && next()) continue;
     if (code === 402 || code === 404 || /FAILED_PRECONDITION/.test(body)) return fail("setup", code, body);
-    // The model behind "gemini-flash-latest" changes over time. If a new one refuses the optional
+    // The models behind the "latest" names change over time. If one refuses the optional
     // thinking setting, ask again without it.
     if (code === 400 && options.thinkingConfig) { options = Object.assign({}, options); delete options.thinkingConfig; continue; }
     return fail("request", code, body);
@@ -1102,18 +1117,18 @@ function testOnRealEmails() {
   if (!tested.length) SETTINGS.trustedDomains.slice(0, 3).forEach(d => add("from:" + String(d).trim().replace(/^@/, ""), 3));
   add("in:inbox newer_than:30d", 25);
   const lines = [];
-  let errors = 0, asked = 0;
+  let errors = 0, asked = 0, limitHit = false;
   for (const msg of picked) {
     // Apps Script stops any run at 6 minutes
     if (Date.now() - started > 270000) break;
     const from = msg.getFrom(), email = extractEmail(from), subject = msg.getSubject() || "(no subject)";
     const preview = cleanText_(msg.getPlainBody(), 300);
-    let result;
+    let result, d_ = null;
     if (isTrustedSender(email)) result = "KEEP: trusted sender, never deleted or unsubscribed";
     else if (isRealPerson(msg)) result = "STAR: real person";
     else {
       if (asked++) Utilities.sleep(5000);
-      const d = askGemini(email, extractName(from), subject, preview, isBulk_(msg));
+      const d = d_ = askGemini(email, extractName(from), subject, preview, isBulk_(msg));
       if (d.error) { errors++; result = "ERROR (" + d.kind + ", HTTP " + d.code + "): " + geminiMessage_(d.detail); }
       else {
         result = d.action + ": " + d.reason;
@@ -1126,13 +1141,15 @@ function testOnRealEmails() {
     }
     if (!/^ERROR/.test(result)) tested.push(msg.getThread().getId());
     lines.push((lines.length + 1) + ". " + from + "\\n   \\"" + subject + "\\"\\n   " + result);
+    if (d_ && d_.error && /PerDay/i.test(d_.detail)) { limitHit = true; break; }
     // A bad key or setup fails the same way for every email
     if (/^ERROR \\((key|setup)/.test(result)) break;
   }
   props.setProperty("testedEmails", JSON.stringify(tested.slice(-200)));
   const summary = lines.length + " emails tested, " + asked + " sent to Gemini, " + errors + " errors";
   const left = picked.length - lines.length;
-  if (left > 0 && !errors) lines.push("Ran out of time with " + left + " emails left (this took " + Math.round((Date.now() - started) / 1000) + " seconds). Run testOnRealEmails again to test the next ones.");
+  if (limitHit) lines.push("Stopped: today's free Gemini limit is used up. It resets at midnight Pacific time. Run testOnRealEmails again after that.");
+  else if (left > 0 && !errors) lines.push("Ran out of time with " + left + " emails left (this took " + Math.round((Date.now() - started) / 1000) + " seconds). Run testOnRealEmails again to test the next ones.");
   Logger.log(summary + "\\n\\n" + lines.join("\\n\\n"));
   sendAgentEmail_("Gmail Agent test: " + summary, "This was only a test. Nothing in your inbox was changed, and no unsubscribe requests were sent.\\n\\n" + summary + "\\n\\n" + lines.join("\\n\\n"));
 }

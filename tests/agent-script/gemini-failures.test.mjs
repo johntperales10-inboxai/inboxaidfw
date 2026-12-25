@@ -63,7 +63,7 @@ test("request body: current settings, key in a header, and a retry without the t
   w.mail(); w.call();
   const calls = w.fetches.filter((f) => /generativelanguage/.test(f.url));
   assert.equal(calls.length, 2);
-  assert.match(calls[0].url, /models\/gemini-flash-latest:generateContent$/);
+  assert.match(calls[0].url, /models\/gemini-3\.5-flash-lite:generateContent$/);
   assert.equal(calls[0].opts.headers["x-goog-api-key"], "TEST_KEY");
   const cfg = JSON.parse(calls[0].opts.payload).generationConfig;
   assert.equal(cfg.temperature, undefined);
@@ -77,4 +77,24 @@ test("the prompt says whether the email is a mailing list", () => {
   const signal = (who) => w.prompts.find((p) => p.includes(who)).match(/Mailing list signal: (\w+)/)[1];
   assert.equal(signal("a@a.example"), "no");
   assert.equal(signal("b@b.example"), "YES");
+});
+
+// ---------------- Free daily limits are per model ----------------
+const dayLimit = { code: 429, body: { error: { code: 429, message: "You exceeded your current quota. ".repeat(12), status: "RESOURCE_EXHAUSTED", details: [{ violations: [{ quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" }] }] } } };
+const models = (w) => w.fetches.filter((f) => /generativelanguage/.test(f.url)).map((f) => f.url.match(/models\/(.+):/)[1]);
+
+test("a model that hit its daily limit, or is gone, is replaced by the next one and not tried again in that run", () => {
+  for (const problem of [dayLimit, { code: 404, body: { error: { message: "model not found" } } }]) {
+    const w = new World(S, { gemini: (p, { url }) => (/3\.5-flash-lite/.test(url) ? problem : decide("TRASH")) });
+    const mail = [1, 2, 3].map((i) => w.mail({ from: `J <j${i}@j${i}.example>` })); w.call();
+    assert.ok(mail.every((t) => t.box === "trash")); assert.equal(w.sent.length, 0);
+    assert.equal(models(w).filter((m) => m === "gemini-3.5-flash-lite").length, 1);
+  }
+});
+
+test("every model at its daily limit: nothing is touched or asked, and the test function stops and says why", () => {
+  const w = new World(S, { gemini: () => dayLimit });
+  const mail = [1, 2, 3].map((i) => w.mail({ from: `J <j${i}@j${i}.example>` })); w.call();
+  assert.ok(mail.every((t) => t.box === "inbox")); assert.equal(w.sent.length, 0); assert.equal(models(w).length, 3);
+  w.call("testOnRealEmails()"); assert.match(w.sent.at(-1).body, /free Gemini limit is used up/); assert.match(w.sent.at(-1).subject, /^Gmail Agent test: 1 emails tested/);
 });
