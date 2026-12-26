@@ -25,6 +25,11 @@ export default defineTool({
       .max(100)
       .optional()
       .describe("Email domain suffixes (e.g. @mycompany.com) whose messages should always be starred."),
+    leaveAlone: z
+      .array(z.string().trim().min(1))
+      .max(100)
+      .optional()
+      .describe("Email addresses or domains whose messages stay in the inbox untouched: never starred, never deleted."),
     unsubscribeAfterDays: z
       .number()
       .int()
@@ -69,6 +74,7 @@ export default defineTool({
       geminiApiKey: input.geminiApiKey,
       trustedSenders: input.trustedSenders ?? [],
       trustedDomains: input.trustedDomains ?? [],
+      leaveAlone: input.leaveAlone ?? [],
       unsubscribeAfterDays: input.unsubscribeAfterDays ?? 30,
       deleteSpam: input.deleteSpam ?? true,
       notificationFrequency: input.notificationFrequency ?? "action-only",

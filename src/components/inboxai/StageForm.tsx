@@ -10,11 +10,13 @@ interface Props {
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const DOMAIN = /^@?[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
 
 export function StageForm({ onBack, onSubmit, userEmail, initial }: Props) {
   const [geminiApiKey, setGeminiApiKey] = useState(initial?.geminiApiKey ?? "");
   const [senders, setSenders] = useState<string[]>(initial?.trustedSenders ?? [""]);
   const [trustedDomains, setTrustedDomains] = useState<string[]>(initial?.trustedDomains?.length ? initial.trustedDomains : [""]);
+  const [leaveAlone, setLeaveAlone] = useState<string[]>(initial?.leaveAlone?.length ? initial.leaveAlone : [""]);
   const [days, setDays] = useState(initial?.unsubscribeAfterDays ?? 60);
   const [deleteSpam, setDeleteSpam] = useState(initial?.deleteSpam ?? true);
   const [notificationEmail, setNotificationEmail] = useState(initial ? (initial.notificationEmail ?? "") : (userEmail ?? ""));
@@ -33,6 +35,12 @@ export function StageForm({ onBack, onSubmit, userEmail, initial }: Props) {
     setTrustedDomains(next);
   };
 
+  const updateLeaveAlone = (i: number, v: string) => {
+    const next = [...leaveAlone];
+    next[i] = v;
+    setLeaveAlone(next);
+  };
+
   const handleSubmit = () => {
     const cleaned = senders.map((s) => s.trim()).filter(Boolean);
     if (cleaned.length === 0) {
@@ -46,9 +54,15 @@ export function StageForm({ onBack, onSubmit, userEmail, initial }: Props) {
     }
     const domains = trustedDomains.map((d) => d.trim()).filter(Boolean);
     // A full address or a web link here would never match any email
-    const badDomain = domains.find((d) => !/^@?[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(d));
+    const badDomain = domains.find((d) => !DOMAIN.test(d));
     if (badDomain) {
       setError(`"${badDomain}" doesn't look like an email ending. Use something like @mycompany.com.`);
+      return;
+    }
+    const untouched = leaveAlone.map((x) => x.trim()).filter(Boolean);
+    const badUntouched = untouched.find((x) => !EMAIL.test(x) && !DOMAIN.test(x));
+    if (badUntouched) {
+      setError(`"${badUntouched}" doesn't look like an email address or ending. Use something like name@example.com or @mywork.com.`);
       return;
     }
     // Alerts to a mistyped address would just disappear
@@ -61,6 +75,7 @@ export function StageForm({ onBack, onSubmit, userEmail, initial }: Props) {
       geminiApiKey: geminiApiKey.trim() || undefined,
       trustedSenders: cleaned,
       trustedDomains: domains,
+      leaveAlone: untouched,
       unsubscribeAfterDays: days,
       deleteSpam,
       notificationFrequency,
@@ -170,6 +185,38 @@ export function StageForm({ onBack, onSubmit, userEmail, initial }: Props) {
                 className="inline-flex items-center gap-2 text-sm text-primary hover:opacity-80 transition-opacity mt-2"
               >
                 <Plus className="size-4" /> Add another email
+              </button>
+            </div>
+          </div>
+
+          {/* Leave alone */}
+          <div>
+            <label className="block text-base font-semibold">Anyone to leave alone? (optional)</label>
+            <p className="text-sm text-muted-foreground mt-1">Their emails stay in your inbox untouched: never starred, never deleted. Good for emails you get a lot of, like work shift notices. Type an email address or an ending like @mywork.com</p>
+            <div className="mt-4 space-y-2">
+              {leaveAlone.map((d, i) => (
+                <div key={i} className="flex gap-2">
+                  <input
+                    type="text"
+                    value={d}
+                    onChange={(e) => updateLeaveAlone(i, e.target.value)}
+                    placeholder="name@example.com or @mywork.com"
+                    className="flex-1 px-4 py-3 rounded-lg bg-input border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary transition-colors"
+                  />
+                  <button
+                    onClick={() => setLeaveAlone(leaveAlone.length === 1 ? [""] : leaveAlone.filter((_, j) => j !== i))}
+                    className="size-12 flex items-center justify-center rounded-lg bg-card border border-border hover:border-destructive hover:text-destructive transition-colors"
+                    aria-label="Remove"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+              ))}
+              <button
+                onClick={() => setLeaveAlone([...leaveAlone, ""])}
+                className="inline-flex items-center gap-2 text-sm text-primary hover:opacity-80 transition-opacity mt-2"
+              >
+                <Plus className="size-4" /> Add another
               </button>
             </div>
           </div>

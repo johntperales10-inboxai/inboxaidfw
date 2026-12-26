@@ -11,6 +11,7 @@ export interface AgentSettings {
   geminiApiKey?: string;
   trustedSenders: string[];
   trustedDomains?: string[];
+  leaveAlone?: string[]; // addresses or domains left in the inbox as they are
   unsubscribeAfterDays: number;
   deleteSpam: boolean;
   notificationFrequency: NotificationFrequency;
@@ -85,6 +86,13 @@ export function generateScript(
     .map((d) => `    "${d.replace(/"/g, '\\"')}"`)
     .join(",\n");
 
+  const leaveAlone = (s.leaveAlone || [])
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .map((x) => `    "${x.replace(/"/g, '\\"')}"`)
+    .join(",\n");
+  const leaveAloneLiteral = leaveAlone ? `[\n${leaveAlone}\n  ]` : "[]";
+
   const geminiKey = s.geminiApiKey?.trim() ? s.geminiApiKey.trim() : "PASTE_YOUR_GEMINI_API_KEY_HERE";
 
   const trustedDomainsLiteral = domains.length > 0 ? `[\n${domains}\n  ]` : "[]";
@@ -93,8 +101,9 @@ export function generateScript(
 //  GMAIL AI AGENT — your custom build, version ${AGENT_VERSION}
 //  Paste into script.google.com → New project
 //  Run testOnRealEmails first (changes nothing), then setupTrigger
-//  Updating? Paste over the code in your existing project instead,
-//  so your learned rules are kept
+//  Updating? Run stopAgent in your existing project FIRST. Otherwise its
+//  hourly timer runs the new code for real as soon as you save it.
+//  Then paste over the old code there, so your learned rules are kept
 // ============================================================
 
 const AGENT_VERSION = "${AGENT_VERSION}";
@@ -106,7 +115,7 @@ ${senders}
   ],
   trustedDomains: ${trustedDomainsLiteral},
   // Addresses or domains whose mail stays in the inbox as it is: never starred, never deleted
-  leaveAlone: [],
+  leaveAlone: ${leaveAloneLiteral},
   deleteSpam: ${s.deleteSpam},
   unsubscribeAfterDays: ${s.unsubscribeAfterDays},
   notificationEmail: ${s.notificationEmail?.trim() ? `"${s.notificationEmail.trim().replace(/"/g, '\\"')}"` : "Session.getActiveUser().getEmail()"},

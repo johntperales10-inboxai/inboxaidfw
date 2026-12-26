@@ -103,6 +103,24 @@ export function StageScript({ script, premium = false, onBack }: Props) {
           </div>
         </div>
 
+        <div className="mt-6 space-y-4">
+          <div className="p-6 rounded-2xl bg-card border border-border">
+            <h3 className="font-semibold">Want to see what it would do first?</h3>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              Before setupTrigger, run <span className="font-mono text-primary">testOnRealEmails</span> from the same
+              dropdown. It checks up to 25 of your recent emails, changes nothing, and emails you a report of what it would do with each one.
+            </p>
+          </div>
+          <div className="p-6 rounded-2xl bg-card border border-primary/50">
+            <h3 className="font-semibold">Already running an older script?</h3>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              Open your existing project and run <span className="font-mono text-primary">stopAgent</span> first. If you skip
+              this, the new script starts working on your inbox within the hour. Then paste the new script over the old one, which keeps
+              everything it has learned, save, and continue from testGemini.
+            </p>
+          </div>
+        </div>
+
         {premium && (
           <div className="mt-16 p-8 rounded-2xl bg-card border-2 border-primary/50">
             <p className="text-xs font-semibold uppercase tracking-wider text-primary">Premium</p>

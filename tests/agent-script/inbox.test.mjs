@@ -183,3 +183,9 @@ test("testOnRealEmails reports what the agent would really do with someone you'v
   assert.match(w.sent.at(-1).body, /LEAVE ALONE: someone you've written to \(Gemini said TRASH\)/);
   w.call(); assert.equal(pal.box, "inbox");
 });
+
+test("the leave-alone list from the setup form ends up in the script and works", () => {
+  const w = new World(script({ leaveAlone: [" @shifts.example ", "", "one@person.example"] }), { gemini: () => decide("TRASH") });
+  const keep = ["N <noreply@shifts.example>", "O <one@person.example>"].map((from) => w.mail({ from })), gone = w.mail({ from: "T <two@person.example>" });
+  w.call(); assert.ok(keep.every((t) => t.box === "inbox" && !t.msgs[0].starred)); assert.equal(gone.box, "trash");
+});

@@ -72,6 +72,7 @@
     <li><strong>Get your free AI key.</strong> Click <strong>Get my free Gemini key →</strong>. On Google AI Studio: sign in with Google → <strong>Get API Key</strong> → <strong>Create API key</strong> → copy it. Come back and paste it in the box (it starts with <code>AIzaSy</code>).</li>
     <li><strong>Star whole organizations</strong> (optional): add domains like <code>@yourschool.org</code> or <code>@company.com</code>. Every email from them gets starred.</li>
     <li><strong>Who do you always want to hear from?</strong> Add at least one email address you trust, like a teacher, boss or family member. Their emails always get starred.</li>
+    <li><strong>Anyone to leave alone?</strong> (optional): emails from these addresses or domains stay in your inbox untouched, never starred and never deleted. Good for emails you get a lot of, like work shift notices.</li>
     <li><strong>Newsletter cleanup:</strong> choose how long a newsletter can go unopened before Heruso AI unsubscribes you.</li>
     <li><strong>Auto-delete spam:</strong> once a day, spam that's at least a day old moves to the trash, so you have time to spot a real email.</li>
     <li><strong>Notification email and preference:</strong> where Heruso AI should write to you, and how often:
@@ -91,9 +92,10 @@
   <ol class="steps">
     <li>Go to <strong>script.google.com</strong> and sign in with the <strong>same Google account as your Gmail</strong>. Click <strong>New project</strong>.</li>
     <li>Delete everything in the editor. Paste your script with <strong>Ctrl+V</strong> (Cmd+V on Mac). Save with <strong>Ctrl+S</strong> (Cmd+S).</li>
-    <li>At the top of the editor there's a dropdown that says <code>myFunction</code>. Change it to <code>testGemini</code> and press <strong>▶ Run</strong>. Accept the permissions Google asks for. This checks that your AI key works.</li>
-    <li>Change the dropdown to <code>setupTrigger</code> and press <strong>▶ Run</strong>. <strong>Your agent is now live</strong> and runs every hour by itself. You'll get a “Gmail Agent active!” email.</li>
+    <li>At the top of the editor there's a dropdown that says <code>myFunction</code>. Change it to <code>testGemini</code> and press <strong>▶ Run</strong>. Accept the permissions Google asks for. This checks that your AI key works. To see what it would do before you turn it on, run <code>testOnRealEmails</code>: it changes nothing and emails you a report.</li>
+    <li>Change the dropdown to <code>setupTrigger</code> and press <strong>▶ Run</strong>. <strong>Your agent is now live</strong> and runs every hour by itself. You'll get a “Gmail Agent is active” email.</li>
   </ol>
+  <div class="card tip"><strong>Updating an older script?</strong> Open your existing project and run <code>stopAgent</code> first, or the new script starts working within the hour. Then paste over the old code, so it keeps what it has learned, and continue from <code>testGemini</code>.</div>
   <div class="card warn">
     <strong>“Google hasn't verified this app”?</strong> Because the script is yours and runs only in your account, Google may show this warning the first time. Click <strong>Advanced</strong>, then <strong>Go to … (unsafe)</strong>, then <strong>Allow</strong>. The script only runs in your own account, and nobody else sees your email.
   </div>
@@ -149,7 +151,7 @@
     <tr><td>Still can't find it</td><td>Make sure you're signed in with the Google account for the <strong>email you used at checkout</strong>. If that email isn't a Google account, email us and we'll move your subscription over.</td></tr>
     <tr><td>Email says your subscription ended</td><td>Your agent paused. Subscribe again with the same email; it resumes within a day, or right away if you run <code>checkSubscriptionNow</code>.</td></tr>
     <tr><td><code>testGemini</code> shows an error</td><td>Your AI key may be missing or copied wrong. Go back to herusoai.com, sign in, paste the key again, and copy the new script into your project.</td></tr>
-    <tr><td>Nothing happens after setup</td><td>Make sure you ran <code>setupTrigger</code>, not just <code>testGemini</code>. You should have received a “Gmail Agent active!” email.</td></tr>
+    <tr><td>Nothing happens after setup</td><td>Make sure you ran <code>setupTrigger</code>, not just <code>testGemini</code>. You should have received a “Gmail Agent is active” email.</td></tr>
     <tr><td>It trashed something it shouldn't have</td><td>Restore it from Gmail's trash (emails stay there for 30 days). To stop it happening again, add the sender to your trusted list and rebuild your script.</td></tr>
   </table>
 
