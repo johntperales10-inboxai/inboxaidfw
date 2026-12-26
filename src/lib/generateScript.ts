@@ -3,7 +3,7 @@ import dashboardHtml from "./appsScript/dashboard.html?raw";
 
 // Shown at the bottom of every email the agent sends. Raise it with every change to the script below:
 // a new number also re-runs the one-time cleanup in upgradeOnce_().
-export const AGENT_VERSION = "2.2.2";
+export const AGENT_VERSION = "2.2.3";
 
 export type NotificationFrequency = "action-only" | "daily" | "every-run";
 
@@ -129,9 +129,13 @@ ${senders}
 // ---------- EMAILS FROM THE AGENT ----------
 // Every email the agent sends you goes through here, so each one says which version sent it.
 const DAY_MS = 86400000;
+// Apps Script garbles emoji in the emails it sends, and quoted subjects often contain them
+function noEmoji_(text) {
+  return String(text || "").replace(/[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[\\uD800-\\uDFFF\\u2600-\\u27BF\\u2B50\\uFE0F\\u200D\\u20E3]/g, "");
+}
 function sendAgentEmail_(subject, body) {
   try {
-    GmailApp.sendEmail(SETTINGS.notificationEmail, subject, body + "\\n\\n— Your Gmail AI Agent\\nHeruso AI agent version " + AGENT_VERSION);
+    GmailApp.sendEmail(SETTINGS.notificationEmail, noEmoji_(subject), noEmoji_(body) + "\\n\\n— Your Gmail AI Agent\\nHeruso AI agent version " + AGENT_VERSION);
     return true;
   } catch (e) { Logger.log("Couldn't send \\"" + subject + "\\": " + e.message); return false; }
 }
@@ -254,9 +258,9 @@ function applyRule_(rule, thread, msg, senderEmail, run) {
   const wide = rule.pattern_type === "request_type" || (rule.pattern_type === "domain" && isPersonalDomain_(rule.pattern_value));
   if (wide && (rule.action === "TRASH" || rule.action === "UNSUB") && looksLikePerson_(msg)) return false;
   switch (rule.action) {
-    case "STAR": msg.star(); run.actioned.push(\`⭐ Starred by learned rule \${id}: \${senderEmail}\`); return true;
+    case "STAR": msg.star(); run.actioned.push(\`Starred by learned rule \${id}: \${senderEmail}\`); return true;
     case "TRASH":
-      if (trashThread_(thread, wide ? "" : senderEmail)) run.actioned.push(\`🗑️ Trashed by learned rule \${id}: \${senderEmail}\`);
+      if (trashThread_(thread, wide ? "" : senderEmail)) run.actioned.push(\`Trashed by learned rule \${id}: \${senderEmail}\`);
       else run.handled.push({ threadId: thread.getId() });
       return true;
     case "UNSUB": unsubscribeAndTrash_(thread, msg, senderEmail, wide ? "" : senderEmail, " (learned rule " + id + ")", run); return true;
@@ -514,6 +518,7 @@ Signs of bulk or automated mail: a List-Unsubscribe header, a sender address lik
 
 Then choose one:
 STAR = a real person wrote it, or it is automated mail the recipient would be hurt by missing: a security or account alert, a sign-in code, a request to confirm an email address or account, an invitation to or message about a personal event, a bill, payment problem, receipt, travel, appointment, deadline, a notice from their school, job, bank, doctor or government, or news from a group they belong to, such as a church, team, club or youth group.
+A notice that a service the recipient uses is changing, expiring or needs action is not marketing, even from a noreply address: use STAR.
 UNSUB = newsletters, marketing, promotions, digests, social network updates and any other mailing list.
 TRASH = junk, scams, cold sales pitches, and automated notices nobody needs to act on or keep.
 FLAG = only when a person might have written it and you truly can't tell whether the recipient would want it.
@@ -622,7 +627,7 @@ function sortNewMail_(actioned) {
     if (timeLeft_() <= 0) break;
     try { sortThread_(thread, run); } catch (e) { Logger.log("Skipped one email this run: " + redact_(e.message)); }
   }
-  if (run.quiet) actioned.push(\`🗑️ Moved \${run.quiet} more email(s) to Trash from senders I already unsubscribed from or gave up on\`);
+  if (run.quiet) actioned.push(\`Moved \${run.quiet} more email(s) to Trash from senders I already unsubscribed from or gave up on\`);
   if (run.handled.length) markThreadsFlagged(run.handled);
   Object.keys(stumbles).forEach(id => { if (Date.now() - stumbles[id].t > 5 * DAY_MS) delete stumbles[id]; });
   saveCapped_("geminiStumbles", stumbles, 200);
@@ -633,6 +638,13 @@ const SENSITIVE_SUBJECT = /\\b(security|sign[- ]?in|log[- ]?in|password|passcode
 // Account emails you may need at any moment. If Gemini calls one junk, it's left alone in the inbox instead of
 // deleted, and the sender isn't remembered as junk because of it. Your own rules still apply.
 const ACCOUNT_SUBJECT = /\\b(confirm|verify|activate|validate)\\b.{0,30}\\b(e-?mail|account|address|identity|registration|sign[- ]?up)\\b|\\b(security alert|new sign[- ]?in|account data|recovery (email|phone|contact)|password|(verification|one-time|security|login) code)\\b/i;
+
+// Addresses companies use for account mail, like security@ or noreply-accounts@
+const ACCOUNT_SENDER = /^([^@]*[-._+])?(security|accounts?|billing|fraud|verify|verification|password)([-._+][^@]*)?@/i;
+// Changes to a service you use. Marketing borrows these words too, so on their own they only get a fresh look
+// from Gemini, but the newsletter sweep, which doesn't ask Gemini, stays away from senders that use them.
+const NOTICE_SUBJECT = /\\b(final notice|action (is )?(required|needed)|required action|service (notice|disruption|change)|important (notice|update|changes?) (about|to|regarding)|deprecat\\w+|breaking changes?|scheduled maintenance|(data|security) (breach|incident)|terms of (service|use)|privacy policy|will (expire|be (deleted|suspended|paused|closed|removed|deactivated|discontinued)))\\b/i;
+function isAccountMail_(email, subject) { return ACCOUNT_SENDER.test(email || "") || ACCOUNT_SUBJECT.test(subject || ""); }
 
 function sortThread_(thread, run) {
   const msgs = thread.getMessages();
@@ -651,21 +663,21 @@ function sortThread_(thread, run) {
   // 2) Real people are starred
   if (isRealPerson(msg)) {
     msg.star();
-    run.actioned.push("⭐ Auto-starred real person: " + senderEmail);
+    run.actioned.push("Auto-starred real person: " + senderEmail);
     return;
   }
   // 3) A question about this sender is waiting for your answer: leave their mail alone until then
   if (Asked.isWaiting(senderEmail)) return;
   // 4) Then what I remember about this sender, then Gemini
   const known = Memory.recall(senderEmail);
-  const sensitive = SENSITIVE_SUBJECT.test(subject);
+  const sensitive = SENSITIVE_SUBJECT.test(subject) || NOTICE_SUBJECT.test(subject) || isAccountMail_(senderEmail, subject);
   let decision = known;
   // Something that looks like a receipt or security alert gets a fresh look, even from a junk sender
   if (!known || (sensitive && known.action !== "STAR")) {
     decision = decideWithGemini_(thread, senderEmail, extractName(senderFull), subject, snippet, isBulk_(msg), run);
     // Gemini is unavailable or stumbled on this one: it stays in the inbox and is tried again
     if (!decision) return;
-    if (decision.action !== "STAR" && ACCOUNT_SUBJECT.test(subject)) { run.handled.push({ threadId: thread.getId() }); return; }
+    if (decision.action !== "STAR" && isAccountMail_(senderEmail, subject)) { run.handled.push({ threadId: thread.getId() }); return; }
     if (decision.action === "FLAG") {
       if (known) decision = known;
       // Mailing lists are never a question
@@ -678,9 +690,9 @@ function sortThread_(thread, run) {
     if (!known && !(sensitive && decision.action === "STAR")) Memory.remember(senderEmail, decision.action, decision.reason);
   }
   switch (decision.action) {
-    case "STAR": msg.star(); run.actioned.push(\`⭐ Starred: "\${cut_(subject, 100)}"\`); break;
+    case "STAR": msg.star(); run.actioned.push(\`Starred: "\${cut_(subject, 100)}"\`); break;
     case "TRASH":
-      if (trashThread_(thread)) run.actioned.push(\`🗑️ Trashed: "\${cut_(subject, 100)}" from \${senderEmail}\`);
+      if (trashThread_(thread)) run.actioned.push(\`Trashed: "\${cut_(subject, 100)}" from \${senderEmail}\`);
       else run.handled.push({ threadId: thread.getId() });
       break;
     case "UNSUB": unsubscribeAndTrash_(thread, msg, senderEmail, "", "", run); break;
@@ -710,7 +722,7 @@ function decideWithGemini_(thread, senderEmail, senderName, subject, snippet, is
 // Unsubscribes you from mailing lists you never open, without asking. A sender qualifies when they have an
 // unsubscribe option and every email from them in the last unsubscribeAfterDays + 60 days is unopened and
 // unstarred, with at least one older than unsubscribeAfterDays. Never a trusted sender, a real person, or a
-// sender you told me to star or leave alone. At most 25 senders a day. It goes through ALL your unopened mail,
+// sender you told me to star or leave alone, and never one that sends account or service notices. At most 25 senders a day. It goes through ALL your unopened mail,
 // 100 conversations at a time, and picks up on the next run where it stopped.
 const SWEEP_DAILY_LIMIT = 25;
 function sweepIgnoredNewsletters_(actioned) {
@@ -762,10 +774,14 @@ function dropIgnoredSender_(thread, msg, email, days, windowDays, actioned) {
   const known = Memory.recall(email);
   if ((known && known.action === "STAR") || Asked.isWaiting(email)) return [];
   if (!getUnsubscribeInfo(msg) || trashBlocker_(thread, "")) return [];
+  // Security, billing and service notices are often unopened too. One of those means this isn't just a newsletter.
+  if (ACCOUNT_SENDER.test(email)) return [];
   // One email you opened or starred, even one you deleted afterwards, means you do read them
   if (GmailApp.search("in:anywhere from:" + address + " newer_than:" + windowDays + "d {is:read is:starred}", 0, 1).length) return [];
   // Only conversations that are entirely from this sender, and never a receipt or security notice
-  const unopened = GmailApp.search("from:" + address + " is:unread -is:starred newer_than:" + windowDays + "d", 0, 100).filter(t =>
+  const all = GmailApp.search("from:" + address + " is:unread -is:starred newer_than:" + windowDays + "d", 0, 100);
+  if (all.some(t => t.getMessages().some(m => extractEmail(m.getFrom()) === email && (ACCOUNT_SUBJECT.test(m.getSubject() || "") || NOTICE_SUBJECT.test(m.getSubject() || ""))))) return [];
+  const unopened = all.filter(t =>
     t.getMessages().every(m => extractEmail(m.getFrom()) === email && !SENSITIVE_SUBJECT.test(m.getSubject() || "")) && !trashBlocker_(t, ""));
   if (!unopened.length) return [];
   const result = UnsubLog.recent(email) ? { ok: true, how: "already" } : unsubscribe_(msg);
@@ -778,7 +794,7 @@ function dropIgnoredSender_(thread, msg, email, days, windowDays, actioned) {
 
 function processTrustedSenders(actioned) {
   GmailApp.search(\`is:unread -is:starred newer_than:\${SETTINGS.lookbackDays}d\`, 0, 100).forEach(thread => {
-    thread.getMessages().forEach(msg => { if (msg.isUnread() && isTrustedSender(extractEmail(msg.getFrom())) && !isOwnAgentEmail_(msg)) { msg.star(); actioned.push(\`⭐ Starred (trusted): "\${msg.getSubject()}"\`); } });
+    thread.getMessages().forEach(msg => { if (msg.isUnread() && isTrustedSender(extractEmail(msg.getFrom())) && !isOwnAgentEmail_(msg)) { msg.star(); actioned.push(\`Starred (trusted): "\${msg.getSubject()}"\`); } });
   });
 }
 
@@ -1017,7 +1033,7 @@ function clearSpam(actioned) {
     kept += page.length - spam.length;
     if (page.length < 100) { props.setProperty("spamClearedOn", today_()); break; }
   }
-  if (trashed) actioned.push(\`🗑️ Emptied your Spam folder: \${trashed} spam threads moved to Trash\`);
+  if (trashed) actioned.push(\`Emptied your Spam folder: \${trashed} spam threads moved to Trash\`);
 }
 
 function extractEmail(f) { const m = f.match(/<(.+?)>/); return m ? m[1].toLowerCase() : f.toLowerCase().trim(); }
@@ -1119,11 +1135,11 @@ function sendUnsubscribeEmail_(mailto) {
 }
 
 function unsubLine_(result, who) {
-  if (!result.ok) return "📧 Couldn't unsubscribe from " + who + " (" + result.why + "), so I moved the email to Trash. Their later emails will go there too.";
-  if (result.how === "one-click") return "📧 Unsubscribed from " + who + ".";
-  if (result.how === "email") return "📧 Emailed an unsubscribe request to " + who + " (they can take a few days to stop).";
-  if (result.how === "already") return "📧 I had already tried to unsubscribe from " + who + ".";
-  return "📧 Opened the unsubscribe link for " + who + " (some senders also want you to confirm on their page; if not, their emails go to Trash).";
+  if (!result.ok) return "Couldn't unsubscribe from " + who + " (" + result.why + "), so I moved the email to Trash. Their later emails will go there too.";
+  if (result.how === "one-click") return "Unsubscribed from " + who + ".";
+  if (result.how === "email") return "Emailed an unsubscribe request to " + who + " (they can take a few days to stop).";
+  if (result.how === "already") return "I had already tried to unsubscribe from " + who + ".";
+  return "Opened the unsubscribe link for " + who + " (some senders also want you to confirm on their page; if not, their emails go to Trash).";
 }
 
 // ---------- SAFE TEST ----------
@@ -1165,8 +1181,8 @@ function testOnRealEmails() {
       if (d.error) { errors++; result = "ERROR (" + d.kind + ", HTTP " + d.code + "): " + geminiMessage_(d.detail); }
       else {
         result = d.action + ": " + d.reason;
-        if (d.action === "FLAG") result = isBulk_(msg) && !SENSITIVE_SUBJECT.test(subject) ? "UNSUB: mailing list" : "ASK YOU: " + d.reason;
-        if (d.action !== "STAR" && ACCOUNT_SUBJECT.test(subject)) result = "LEAVE ALONE: account email, never deleted (Gemini said " + d.action + ")";
+        if (d.action === "FLAG") result = isBulk_(msg) && !SENSITIVE_SUBJECT.test(subject) && !NOTICE_SUBJECT.test(subject) ? "UNSUB: mailing list" : "ASK YOU: " + d.reason;
+        if (d.action !== "STAR" && isAccountMail_(email, subject)) result = "LEAVE ALONE: account email, never deleted (Gemini said " + d.action + ")";
         // The same last check the agent makes before it deletes anything
         const blocked = /^(UNSUB|TRASH)/.test(result) ? trashBlocker_(msg.getThread(), "") : "";
         if (blocked) result = "LEAVE ALONE: " + blocked + " (Gemini said " + d.action + ")";
@@ -1264,9 +1280,9 @@ function checkForReplies() {
       }
       for (const cmd of commands) {
         const flagged = stored[cmd.number - 1];
-        if (!flagged) { results.push("⚠️ Email " + cmd.number + " not found"); continue; }
+        if (!flagged) { results.push("Email " + cmd.number + " not found"); continue; }
         try { answerQuestion_(flagged, cmd, results); }
-        catch (err) { results.push("❌ Error on email " + cmd.number + ": " + redact_(err.message)); }
+        catch (err) { results.push("Error on email " + cmd.number + ": " + redact_(err.message)); }
       }
       saveBig_("pendingFlagged_" + batch[1], stored);
       sendAgentEmail_("Gmail Agent: commands processed", "Your agent processed your reply:\\n\\n" + results.join("\\n"));
@@ -1282,24 +1298,24 @@ function answerQuestion_(flagged, cmd, results) {
   try { thread = GmailApp.getThreadById(flagged.threadId); } catch (e) {}
   const deletes = cmd.action === "TRASH" || cmd.action === "UNSUB";
   if (thread && deletes && hasTrusted_(thread)) {
-    results.push("✋ Left email " + n + " alone: it's from a trusted sender. To change that, take them off the trusted list in your script");
+    results.push("Left email " + n + " alone: it's from a trusted sender. To change that, take them off the trusted list in your script");
     flagged.done = true;
     return;
   }
   // Even if the email itself is gone, your answer still counts for the sender
-  if (!thread) results.push("⚠️ Email " + n + " could not be found");
+  if (!thread) results.push("Email " + n + " could not be found");
   else switch (cmd.action) {
-    case "TRASH": thread.moveToTrash(); results.push("🗑️ Trashed email " + n); break;
-    case "STAR": thread.getMessages().forEach(m => m.star()); results.push("⭐ Starred email " + n); break;
+    case "TRASH": thread.moveToTrash(); results.push("Trashed email " + n); break;
+    case "STAR": thread.getMessages().forEach(m => m.star()); results.push("Starred email " + n); break;
     case "UNSUB": {
       const r = unsubscribe_(thread.getMessages().slice(-1)[0]);
       if (cmd.scope !== "ONCE") UnsubLog.add(flagged.senderEmail, r);
       thread.moveToTrash();
       results.push(r.ok ? unsubLine_(r, "email " + n) + " The email is in Trash."
-        : "📧 Couldn't unsubscribe from email " + n + " (" + r.why + "), so I moved it to Trash." + (cmd.scope === "ONCE" ? "" : " Their later emails will go there too."));
+        : "Couldn't unsubscribe from email " + n + " (" + r.why + "), so I moved it to Trash." + (cmd.scope === "ONCE" ? "" : " Their later emails will go there too."));
       break;
     }
-    case "IGNORE": results.push("✋ Ignored email " + n); break;
+    case "IGNORE": results.push("Ignored email " + n); break;
   }
   flagged.done = true;
   markThreadsFlagged([flagged]);
@@ -1307,12 +1323,12 @@ function answerQuestion_(flagged, cmd, results) {
   if (!learned) { Asked.clear(flagged.senderEmail); return; }
   Asked.answer(flagged.senderEmail, learned.rule_id);
   if (learned.note) results.push("   " + learned.note);
-  results.push("   📘 Learned rule " + learned.rule_id + ": " + learned.pattern_type + " \\"" + learned.pattern_value + "\\" → " + learned.action + " (I won't ask again)");
+  results.push("   Learned rule " + learned.rule_id + ": " + learned.pattern_type + " \\"" + learned.pattern_value + "\\" → " + learned.action + " (I won't ask again)");
   // Their emails that arrived while the question was waiting
   const address = searchable_(flagged.senderEmail);
   if (deletes && learned.pattern_type !== "request_type" && address) {
     const more = GmailApp.search("from:" + address + " is:unread -is:starred newer_than:" + (QUESTION_DAYS + 3) + "d", 0, 50).filter(t => trashThread_(t, flagged.senderEmail));
-    if (more.length) results.push("   🗑️ Also moved " + more.length + " newer email(s) from them to Trash");
+    if (more.length) results.push("   Also moved " + more.length + " newer email(s) from them to Trash");
   }
 }
 
@@ -1362,16 +1378,16 @@ function learnRuleFromAnswer(flagged, cmd) {
 // RULES / REPORT / FORGET <id> / FORGET ALL commands inside a reply
 function handleRuleCommands(text) {
   const out = [];
-  if (/\\bRULES\\b/.test(text)) { emailMyRules(); out.push("📘 Sent you your learned rules list."); }
-  if (/\\bREPORT\\b/.test(text)) { emailMyActivity(); out.push("📘 Sent you your activity report."); }
-  if (/\\bFORGET\\s+ALL\\b/.test(text)) { Rules.reset(); out.push("🧹 Deleted all learned rules."); return out; }
+  if (/\\bRULES\\b/.test(text)) { emailMyRules(); out.push("Sent you your learned rules list."); }
+  if (/\\bREPORT\\b/.test(text)) { emailMyActivity(); out.push("Sent you your activity report."); }
+  if (/\\bFORGET\\s+ALL\\b/.test(text)) { Rules.reset(); out.push("Deleted all learned rules."); return out; }
   const pattern = /\\bFORGET\\s+([A-Z0-9]+)\\b/g; let m;
   while ((m = pattern.exec(text)) !== null) {
     const id = m[1];
     const rules = Rules.load();
     const hit = rules.filter(r => r.rule_id.toUpperCase() === id)[0];
-    if (hit) { Rules.remove(hit.rule_id); out.push("🗑️ Deleted rule " + hit.rule_id + " (" + hit.pattern_type + " " + hit.pattern_value + ")"); }
-    else out.push("⚠️ No rule with id " + id);
+    if (hit) { Rules.remove(hit.rule_id); out.push("Deleted rule " + hit.rule_id + " (" + hit.pattern_type + " " + hit.pattern_value + ")"); }
+    else out.push("No rule with id " + id);
   }
   return out;
 }

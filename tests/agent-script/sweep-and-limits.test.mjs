@@ -51,6 +51,35 @@ test("sweep failure: trashed, told once in the daily summary, not retried", () =
   assert.equal(w.sent.filter((s) => s.body.includes("n@l.example")).length, 1);
 });
 
+test("sweep never touches senders of account or service notices (2.2.3)", () => {
+  const w = new World(S, { gemini: () => decide("UNSUB"), web: () => 200 });
+  const old = (from, subject) => w.mail({ from: `X <${from}>`, subject, ageDays: 40, unsub: LINK });
+  const keep = [old("security@mail.photos.example", "We made it easy to get back in"), old("noreply-accounts@big.example", "Hello"),
+    old("noreply@db.example", "Final notice: new tables need grants"), old("noreply@db.example", "What's new this month"), old("no-reply@tool.example", "Confirm your email address")];
+  const go = [old("news@shop.example", "Big sale"), old("accounting-tips@news.example", "Ten tips")];
+  days(w, 9);
+  assert.ok(keep.every((t) => t.box === "inbox"), keep.filter((t) => t.box !== "inbox").map((t) => t.msgs[0].subject).join());
+  assert.ok(go.every((t) => t.box === "trash")); assert.equal(web(w).length, 2);
+});
+
+test("a sender already unsubscribed by an older version: notices get a fresh look, account mail stays, marketing goes", () => {
+  const junk = { action: "UNSUB", reason: "Not opened in 60+ days", learnedOn: "1/1/2027", t: 1 };
+  const w = new World(S, { gemini: sorter({ "db.example": "STAR" }, "UNSUB"), web: () => 200, props: { agentVersion: "2.2.2", agentMemory: JSON.stringify({ "noreply@db.example": junk, "security@photos.example": junk }) } });
+  const notice = w.mail({ from: "D <noreply@db.example>", subject: "Action required: your project will be paused", unsub: LINK });
+  const promo = w.mail({ from: "D <noreply@db.example>", subject: "Launch week", unsub: LINK });
+  const login = w.mail({ from: "P <security@photos.example>", subject: "Trouble getting in?", unsub: LINK });
+  w.call();
+  assert.equal(notice.box, "inbox"); assert.ok(notice.msgs[0].starred);
+  assert.equal(promo.box, "trash"); assert.equal(login.box, "inbox");
+});
+
+test("agent emails contain no emoji, even when quoting a subject that has them", () => {
+  const w = new World(script({ notificationFrequency: "every-run" }), { gemini: () => decide("TRASH") });
+  w.mail({ from: "S <s@shop.example>", subject: "Party \u{1F389} time \u2B50 \u26A0\uFE0F" }); w.call();
+  const body = w.sent.map((m) => m.subject + m.body).join();
+  assert.match(body, /Trashed: "Party/); assert.doesNotMatch(body, /[\u{1F000}-\u{1FFFF}\u2600-\u27BF\u2B50\uFE0F]/u);
+});
+
 // ---------------- Limits ----------------
 test("huge inbox and full storage: no property over 9 KB, total under 500 KB, run stops in time", () => {
   const mem = {}, rs = [];
