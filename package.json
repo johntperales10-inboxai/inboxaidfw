@@ -13,8 +13,8 @@
     "format": "prettier --write ."
   },
   "overrides": {
-    "seroval": "1.6.0",
-    "seroval-plugins": "1.6.0"
+    "seroval": "1.6.12",
+    "seroval-plugins": "1.6.12"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
